@@ -2045,25 +2045,19 @@ function toolImage(prompt, t) {
   });
 }
 
-/* سكريبت جاهز لو توليد الفيديو مش ممكن من المتصفح */
+/* سكريبت جاهز (متجرّب) لو توليد الفيديو مش ممكن من المتصفح */
+var VIDEO_SCRIPT_PY = "#!/usr/bin/env python3\n# -*- coding: utf-8 -*-\n\"\"\"\n\u062a\u0648\u0644\u064a\u062f \u0641\u064a\u062f\u064a\u0648 \u0645\u0646 \u0627\u0644\u0645\u062a\u0635\u0641\u062d \u0645\u0634 \u062f\u0627\u064a\u0645\u0627\u064b \u0645\u0645\u0643\u0646\u060c \u0641\u0627\u0644\u0633\u0643\u0631\u064a\u0628\u062a \u062f\u0647 \u0628\u064a\u0639\u0645\u0644 \u0646\u0641\u0633 \u0627\u0644\u0634\u063a\u0644 \u0645\u0646 \u062c\u0647\u0627\u0632\u0643:\n\u0628\u064a\u0628\u0639\u062a \u0627\u0644\u0637\u0644\u0628\u060c \u064a\u0633\u062a\u0646\u0649 \u0644\u062d\u062f \u0645\u0627 \u0627\u0644\u0641\u064a\u062f\u064a\u0648 \u064a\u062e\u0644\u0635\u060c \u0648\u064a\u0646\u0632\u0651\u0644\u0647 \u0639\u0646\u062f\u0643 \u0648\u064a\u0642\u0648\u0644\u0643 \u0645\u0633\u0627\u0631\u0647.\n\n\u0637\u0631\u064a\u0642\u062a\u064a\u0646:\n1) Pollinations (\u0645\u062d\u062a\u0627\u062c \u0645\u0641\u062a\u0627\u062d \u0645\u0646 enter.pollinations.ai):\n   python video_gen.py --pollinations sk_XXXX --prompt \"a cat on a skateboard\" --out cat.mp4\n\n2) \u0623\u064a \u0645\u0632\u0648\u0651\u062f async (submit + status):\n   python video_gen.py --submit-url https://api.example.com/video --key sk_xxx \\\n       --prompt \"a cat\" --out cat.mp4\n   \u0648\u0644\u0648 \u0645\u0632\u0648\u0651\u062f\u0643 \u0628\u064a\u0631\u062c\u0651\u0639 \u0644\u064a\u0646\u0643 \u062d\u0627\u0644\u0629 \u0645\u062e\u062a\u0644\u0641\u060c \u0645\u0631\u0651\u0631\u0647 \u0628\u0640 --status-url \"https://api.example.com/video/{id}\"\n\"\"\"\nimport argparse, json, os, sys, time, urllib.parse, urllib.request, urllib.error\n\nUA = \"mina-video-tool/1.0\"\n\ndef _req(url, data=None, key=None, headers=None, method=None):\n    h = {\"User-Agent\": UA, \"Accept\": \"application/json, video/mp4, */*\"}\n    if key:\n        h[\"Authorization\"] = \"Bearer \" + key\n    if data is not None:\n        h[\"Content-Type\"] = \"application/json\"\n    if headers:\n        h.update(headers)\n    body = json.dumps(data).encode(\"utf-8\") if data is not None else None\n    req = urllib.request.Request(url, data=body, headers=h, method=method)\n    try:\n        with urllib.request.urlopen(req, timeout=180) as r:\n            raw = r.read()\n            return r.status, r.headers.get(\"Content-Type\", \"\"), raw\n    except urllib.error.HTTPError as e:\n        raw = e.read()[:400]\n        raise SystemExit(\"\u0641\u0634\u0644 \u0627\u0644\u0637\u0644\u0628 (%s): %s\" % (e.code, raw.decode(\"utf-8\", \"replace\")))\n\ndef save(raw, out):\n    with open(out, \"wb\") as f:\n        f.write(raw)\n    return os.path.abspath(out), len(raw)\n\ndef pollinations(args):\n    q = urllib.parse.quote(args.prompt[:400])\n    url = \"https://gen.pollinations.ai/video/%s?duration=%d\" % (q, args.duration)\n    if args.model:\n        url += \"&model=\" + urllib.parse.quote(args.model)\n    print(\"\u0628\u0628\u0639\u062a \u0627\u0644\u0637\u0644\u0628\u2026 (\u0645\u0645\u0643\u0646 \u064a\u0627\u062e\u062f \u062f\u0642\u064a\u0642\u0629)\", flush=True)\n    st, ct, raw = _req(url, key=args.pollinations)\n    if \"video\" not in ct and \"octet-stream\" not in ct:\n        raise SystemExit(\"\u0627\u0644\u0645\u0632\u0648\u0651\u062f \u0645\u0627\u0631\u062c\u0651\u0639\u0634 \u0641\u064a\u062f\u064a\u0648 (%s): %s\" % (ct, raw[:300].decode(\"utf-8\", \"replace\")))\n    return save(raw, args.out)\n\ndef generic(args):\n    payload = {\"prompt\": args.prompt}\n    if args.duration:\n        payload[\"duration\"] = args.duration\n    if args.model:\n        payload[\"model\"] = args.model\n    print(\"\u0628\u0628\u0639\u062a \u0627\u0644\u0637\u0644\u0628 \u0644\u0640 %s\" % args.submit_url, flush=True)\n    st, ct, raw = _req(args.submit_url, data=payload, key=args.key)\n    try:\n        j = json.loads(raw.decode(\"utf-8\"))\n    except Exception:\n        raise SystemExit(\"\u0631\u062f \u0627\u0644\u0625\u0631\u0633\u0627\u0644 \u0645\u0634 JSON: %s\" % raw[:300])\n    jid = j.get(\"id\") or j.get(\"job_id\") or j.get(\"request_id\") or j.get(\"task_id\")\n    if not jid:\n        raise SystemExit(\"\u0627\u0644\u0645\u0632\u0648\u0651\u062f \u0645\u0627\u0631\u062c\u0651\u0639\u0634 \u0631\u0642\u0645 \u0637\u0644\u0628: %s\" % json.dumps(j)[:300])\n    print(\"\u0627\u0644\u0637\u0644\u0628 \u0631\u0642\u0645\u0647 %s \u2014 \u0628\u0633\u062a\u0646\u0649\u2026\" % jid, flush=True)\n    base = args.status_url or (args.submit_url.rstrip(\"/\") + \"/{id}\")\n    surl = base.replace(\"{id}\", str(jid))\n    for i in range(args.max_polls):\n        time.sleep(args.interval)\n        st, ct, raw = _req(surl, key=args.key)\n        try:\n            s = json.loads(raw.decode(\"utf-8\"))\n        except Exception:\n            raise SystemExit(\"\u0631\u062f \u0627\u0644\u062d\u0627\u0644\u0629 \u0645\u0634 JSON: %s\" % raw[:200])\n        state = str(s.get(\"status\") or s.get(\"state\") or \"\").lower()\n        print(\"  \u0645\u062d\u0627\u0648\u0644\u0629 %d: %s\" % (i + 1, state or \"\u061f\"), flush=True)\n        if state in (\"succeeded\", \"completed\", \"success\", \"done\", \"finished\"):\n            out = s.get(\"output\") or s.get(\"video_url\") or s.get(\"url\") or s.get(\"result\") or \"\"\n            if isinstance(out, list):\n                out = out[0] if out else \"\"\n            if isinstance(out, dict):\n                out = out.get(\"url\") or out.get(\"video_url\") or \"\"\n            if not out:\n                raise SystemExit(\"\u062e\u0644\u0635 \u0628\u0633 \u0645\u0641\u064a\u0634 \u0644\u064a\u0646\u0643 \u0641\u064a \u0627\u0644\u0631\u062f: %s\" % json.dumps(s)[:300])\n            st2, ct2, vid = _req(out, key=None)\n            return save(vid, args.out)\n        if state in (\"failed\", \"error\", \"cancelled\", \"canceled\"):\n            raise SystemExit(\"\u0627\u0644\u0645\u0632\u0648\u0651\u062f \u0642\u0627\u0644 \u0625\u0646 \u0627\u0644\u0641\u064a\u062f\u064a\u0648 \u0641\u0634\u0644: %s\" % json.dumps(s)[:300])\n    raise SystemExit(\"\u062e\u0644\u0635 \u0648\u0642\u062a \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631 (%d \u0645\u062d\u0627\u0648\u0644\u0629) \u0648\u0627\u0644\u0641\u064a\u062f\u064a\u0648 \u0644\u0633\u0647 \u0645\u0634 \u062c\u0627\u0647\u0632.\" % args.max_polls)\n\ndef main():\n    p = argparse.ArgumentParser(description=\"\u062a\u0648\u0644\u064a\u062f \u0641\u064a\u062f\u064a\u0648 async \u0648\u062a\u0646\u0632\u064a\u0644\u0647\")\n    p.add_argument(\"--prompt\", required=True)\n    p.add_argument(\"--out\", default=\"video.mp4\")\n    p.add_argument(\"--duration\", type=int, default=4)\n    p.add_argument(\"--model\", default=\"\")\n    p.add_argument(\"--pollinations\", default=\"\", help=\"\u0645\u0641\u062a\u0627\u062d pollinations (sk_...)\")\n    p.add_argument(\"--submit-url\", default=\"\")\n    p.add_argument(\"--status-url\", default=\"\")\n    p.add_argument(\"--key\", default=\"\")\n    p.add_argument(\"--interval\", type=int, default=5)\n    p.add_argument(\"--max-polls\", type=int, default=60)\n    args = p.parse_args()\n    if args.pollinations:\n        path, size = pollinations(args)\n    elif args.submit_url:\n        path, size = generic(args)\n    else:\n        raise SystemExit(\"\u0645\u062d\u062a\u0627\u062c --pollinations KEY \u0623\u0648 --submit-url\")\n    print(\"\\n\u062a\u0645 \u2713 \u0627\u0644\u0641\u064a\u062f\u064a\u0648 \u0639\u0646\u062f\u0643: %s (%d \u0643\u064a\u0644\u0648\u0628\u0627\u064a\u062a)\" % (path, size // 1024))\n\nif __name__ == \"__main__\":\n    main()\n";
 function videoScript(prompt) {
-  return "#!/usr/bin/env bash\n" +
-    "# سكريبت توليد فيديو async. حط مفتاحك و endpooint المزوّد تحت وشغّله على جهازك.\n" +
-    "API=\"https://ضع-هنا-عنوان-المزوّد/v1/video\"\n" +
-    "KEY=\"ضع-مفتاحك-هنا\"\n" +
-    "PROMPT=\"" + String(prompt || "").replace(/"/g, "'") + "\"\n\n" +
-    "JOB=$(curl -sS -X POST \"$API\" -H \"Authorization: Bearer $KEY\" -H 'Content-Type: application/json' \\\n" +
-    "  -d \"{\\\"prompt\\\":\\\"$PROMPT\\\"}\")\n" +
-    "echo \"submit: $JOB\"\n" +
-    "ID=$(echo \"$JOB\" | python3 -c 'import sys,json;print(json.load(sys.stdin).get(\"id\",\"\"))')\n" +
-    "while true; do\n" +
-    "  S=$(curl -sS \"$API/$ID\" -H \"Authorization: Bearer $KEY\")\n" +
-    "  echo \"$S\"\n" +
-    "  echo \"$S\" | grep -q '\"status\": *\"succeeded\"' && break\n" +
-    "  echo \"$S\" | grep -q '\"status\": *\"failed\"' && exit 1\n" +
-    "  sleep 10\n" +
-    "done\n" +
-    "echo \"$S\" | python3 -c 'import sys,json;print(\"download:\", json.load(sys.stdin).get(\"output\",\"\"))'\n";
+  var p = String(prompt || "اكتب وصف الفيديو هنا").replace(/"/g, "'");
+  var howto = "\n\n# طريقة التشغيل على جهازك:\n" +
+    "# 1) احفظ السطور اللي فوق في ملف اسمه video_gen.py\n" +
+    "# 2) شغّله: python video_gen.py --submit-url https://API-بتاعك/video --key sk_... --prompt \"" + p + "\" --out video.mp4\n" +
+    "# 3) أو لو عندك مفتاح pollinations: python video_gen.py --pollinations sk_... --prompt \"" + p + "\" --out video.mp4\n" +
+    "# 4) السكريبت بيطبع مسار الفيديو اللي نزّله، وترفعه هنا في المحادثة.\n";
+  return VIDEO_SCRIPT_PY + howto;
+}
+function downloadVideoScript(prompt) {
+  download("video_gen.py", videoScript(prompt), "text/x-python");
 }
 
 function toolVideo(prompt, t) {
@@ -2454,12 +2448,11 @@ function renderTools() {
       card.appendChild(f2);
     }
     if (key === "video") {
-      var sb = el("button", "mini", "شوف السكريبت الجاهز");
+      var sb = el("button", "mini", "نزّل السكريبت الجاهز (video_gen.py)");
       sb.type = "button";
       sb.addEventListener("click", function () {
-        $("#input").value = videoScript("اكتب هنا وصف الفيديو");
-        autoGrow(); updateCharCount();
-        toast("السكريبت نزل في مربع الكتابة — انسخه على جهازك");
+        downloadVideoScript("اكتب هنا وصف الفيديو");
+        toast("نزّل ملف video_gen.py — شغّله على جهازك وهو ينزّل الفيديو");
       });
       var r2 = el("div", "row");
       r2.appendChild(sb);

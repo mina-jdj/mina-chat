@@ -1,0 +1,2920 @@
+<!DOCTYPE html>
+<!-- تطبيق شات في ملف واحد. يفتح بالدبل كليك، ومحتاجش سيرفر. -->
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235b8cff'/%3E%3Cpath d='M18 24h28M18 34h20' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>شات مينا</title>
+<style>
+/* ---------- المتغيّرات: وضع ليلي ووضع نهاري ---------- */
+:root{
+  --bg:#0e1116; --bg2:#151a22; --bg3:#1c232e; --line:#252d3a;
+  --tx:#e8ecf3; --tx2:#93a0b4; --accent:#5b8cff; --accent2:#7c5cff;
+  --danger:#ff5f5f; --ok:#35c48a; --warn:#f0b429;
+  --code-bg:#0a0e13; --user-bubble:#1d2a44; --shadow:0 10px 30px rgba(0,0,0,.35);
+  --radius:14px; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+html[data-theme="light"]{
+  --bg:#f5f7fb; --bg2:#ffffff; --bg3:#eef1f7; --line:#dde3ec;
+  --tx:#131820; --tx2:#5d6879; --accent:#2f6bff; --accent2:#6b4bff;
+  --danger:#d92d2d; --ok:#128a5b; --warn:#9a6b00;
+  --code-bg:#f2f4f9; --user-bubble:#e4ecff; --shadow:0 10px 30px rgba(20,30,50,.12);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--tx);
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic","Noto Sans Arabic",Arial,sans-serif;
+  font-size:16px;line-height:1.7;-webkit-text-size-adjust:100%;
+  overscroll-behavior:none;
+}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::selection{background:rgba(91,140,255,.35)}
+
+/* ---------- الهيكل العام ---------- */
+.app{display:flex;height:100dvh;overflow:hidden;position:relative}
+.sidebar{
+  position:fixed;top:0;bottom:0;inset-inline-start:0;width:290px;max-width:85vw;
+  background:var(--bg2);border-inline-start:1px solid var(--line);
+  display:flex;flex-direction:column;z-index:40;
+  transform:translateX(100%);transition:transform .22s ease;
+  padding-top:env(safe-area-inset-top);
+}
+.sidebar.open{transform:translateX(0)}
+html[dir="ltr"] .sidebar{transform:translateX(-100%)}
+html[dir="ltr"] .sidebar.open{transform:translateX(0)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:35;opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.show{opacity:1;pointer-events:auto}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;height:100dvh}
+@media (min-width:900px){
+  .sidebar{position:static;transform:none;flex:0 0 300px;border-inline-end:1px solid var(--line);border-inline-start:0}
+  .overlay{display:none}
+  .menu-btn{display:none!important}
+}
+
+/* ---------- الشريط العلوي ---------- */
+.topbar{
+  display:flex;align-items:center;gap:8px;padding:10px 12px;
+  padding-top:calc(10px + env(safe-area-inset-top));
+  background:var(--bg2);border-bottom:1px solid var(--line);z-index:20;
+}
+.topbar h1{font-size:16px;margin:0;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{
+  width:38px;height:38px;border-radius:10px;display:grid;place-items:center;
+  background:var(--bg3);border:1px solid var(--line);flex:0 0 auto;
+}
+.icon-btn:hover{background:var(--line)}
+.icon-btn svg{width:19px;height:19px;stroke:var(--tx);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- الشريط الجانبي ---------- */
+.side-head{padding:12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(53,196,138,.18)}
+.side-search{
+  display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--line);
+  border-radius:10px;padding:7px 10px;
+}
+.side-search input{flex:1;background:none;border:0;outline:none;min-width:0}
+.conv-list{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:4px}
+.conv{
+  display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:10px;border:1px solid transparent;
+  color:var(--tx2);text-align:start;width:100%;
+}
+.conv:hover{background:var(--bg3)}
+.conv.active{background:var(--bg3);border-color:var(--line);color:var(--tx)}
+.conv .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.conv .more{opacity:.6;width:26px;height:26px;border-radius:7px;display:grid;place-items:center}
+.conv .more:hover{opacity:1;background:var(--line)}
+.side-foot{padding:10px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.btn{
+  border:1px solid var(--line);background:var(--bg3);border-radius:10px;padding:8px 12px;font-size:14px;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;font-weight:600}
+.btn.danger{color:var(--danger);border-color:rgba(255,95,95,.4)}
+.btn.block{width:100%;justify-content:center}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---------- الرسائل ---------- */
+.msgs{flex:1;overflow-y:auto;padding:14px 12px 6px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth;width:100%;max-width:920px;margin:0 auto}
+.empty{margin:auto;text-align:center;color:var(--tx2);max-width:420px;padding:20px}
+.empty h2{color:var(--tx);font-size:19px;margin:0 0 6px}
+.empty p{margin:6px 0;font-size:14px}
+.msg{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.msg.user{align-items:flex-start}
+.msg.assistant{align-items:stretch}
+.bubble{
+  border-radius:var(--radius);padding:11px 14px;border:1px solid var(--line);background:var(--bg2);
+  overflow-wrap:anywhere;word-break:break-word;
+}
+.msg.user .bubble{background:var(--user-bubble);border-color:transparent;max-width:88%}
+.msg.assistant .bubble{background:var(--bg2)}
+.msg-meta{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--tx2);flex-wrap:wrap;padding:0 2px}
+.msg-meta .who{font-weight:600;color:var(--tx)}
+.msg-actions{display:flex;gap:2px;opacity:.55;transition:opacity .15s}
+.msg:hover .msg-actions,.msg:focus-within .msg-actions{opacity:1}
+.act{
+  font-size:12px;padding:4px 8px;border-radius:8px;color:var(--tx2);border:1px solid transparent;
+}
+.act:hover{background:var(--bg3);border-color:var(--line);color:var(--tx)}
+.act.del:hover{color:var(--danger)}
+.answered-by{font-size:11px;color:var(--tx2);opacity:.85}
+.pill{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--tx2)}
+
+/* ---------- Markdown ---------- */
+.md{overflow-wrap:anywhere}
+.md > :first-child{margin-top:0}
+.md > :last-child{margin-bottom:0}
+.md p{margin:.55em 0}
+.md h1,.md h2,.md h3,.md h4{margin:.9em 0 .4em;line-height:1.35}
+.md h1{font-size:1.35em}.md h2{font-size:1.2em}.md h3{font-size:1.08em}.md h4{font-size:1em}
+.md ul,.md ol{margin:.5em 0;padding-inline-start:1.4em}
+.md li{margin:.2em 0}
+.md a{color:var(--accent);text-decoration:underline}
+.md blockquote{margin:.6em 0;padding:.1em 12px;border-inline-start:3px solid var(--accent);color:var(--tx2)}
+.md hr{border:0;border-top:1px solid var(--line);margin:1em 0}
+.md code{font-family:var(--mono);font-size:.92em;background:var(--bg3);padding:1px 5px;border-radius:6px;direction:ltr;display:inline-block}
+.md table{border-collapse:collapse;margin:.6em 0;display:block;overflow-x:auto;max-width:100%}
+.md th,.md td{border:1px solid var(--line);padding:6px 10px;text-align:start}
+.md th{background:var(--bg3)}
+.md img{max-width:100%;border-radius:10px}
+
+/* ---------- بلوك الكود ---------- */
+.code-block{direction:ltr;text-align:left;margin:.7em 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--code-bg)}
+.code-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:var(--bg3);border-bottom:1px solid var(--line)}
+.code-lang{font-family:var(--mono);font-size:11.5px;color:var(--tx2);letter-spacing:.4px;text-transform:lowercase}
+.copy-code{font-size:12px;color:var(--tx2);border:1px solid var(--line);border-radius:7px;padding:3px 9px;background:var(--bg2)}
+.copy-code:hover{color:var(--tx);border-color:var(--accent)}
+.code-block pre{margin:0;padding:12px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.55}
+.code-block code{background:none;padding:0;border-radius:0;display:block;white-space:pre;color:var(--tx)}
+
+/* ---------- مؤشر الكتابة ---------- */
+.caret{display:inline-block;width:8px;height:1.05em;background:var(--accent);vertical-align:-2px;margin-inline-start:2px;border-radius:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.thinking{display:inline-flex;gap:4px;align-items:center;color:var(--tx2);font-size:13px}
+.thinking i{width:6px;height:6px;border-radius:50%;background:var(--tx2);animation:bounce 1.2s infinite}
+.thinking i:nth-child(2){animation-delay:.15s}.thinking i:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-4px);opacity:1}}
+.err{border:1px solid rgba(255,95,95,.45);background:rgba(255,95,95,.09);color:var(--danger);border-radius:12px;padding:10px 12px;font-size:14px}
+.err b{display:block;margin-bottom:2px}
+.err .hint{color:var(--tx2);font-size:12.5px;margin-top:4px}
+
+/* ---------- مربع الكتابة ---------- */
+.composer-wrap{
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top,var(--bg) 60%,transparent);position:sticky;bottom:0;
+  width:100%;max-width:920px;margin:0 auto;
+}
+.composer{
+  display:flex;align-items:flex-end;gap:8px;background:var(--bg2);border:1px solid var(--line);
+  border-radius:16px;padding:8px 8px 8px 10px;box-shadow:var(--shadow);
+}
+.composer:focus-within{border-color:var(--accent)}
+.composer textarea{
+  flex:1;background:none;border:0;outline:none;resize:none;max-height:38vh;min-height:26px;
+  padding:6px 4px;line-height:1.6;font-size:16px;
+}
+.composer .send{
+  width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;
+}
+.composer .send:disabled{opacity:.45}
+.composer .stop{background:var(--danger)}
+.composer .send svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.composer-foot{display:flex;align-items:center;gap:10px;padding:6px 4px 0;font-size:11.5px;color:var(--tx2);flex-wrap:wrap}
+.toggle{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.toggle input{appearance:none;width:34px;height:19px;border-radius:999px;background:var(--bg3);border:1px solid var(--line);position:relative;transition:.15s;margin:0}
+.toggle input:checked{background:var(--accent);border-color:var(--accent)}
+.toggle input::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:.15s}
+.toggle input:checked::after{inset-inline-start:17px}
+.warnline{color:var(--warn)}
+
+/* ---------- النوافذ (الإعدادات) ---------- */
+.modal{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55)}
+.modal.show{display:flex}
+.sheet{
+  background:var(--bg2);width:100%;max-width:640px;max-height:92dvh;border-radius:18px 18px 0 0;
+  border:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;
+}
+@media(min-width:640px){.modal{align-items:center}.sheet{border-radius:18px;max-height:88dvh}}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.sheet-head h2{font-size:16px;margin:0;flex:1}
+.sheet-body{padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field > label{font-size:13px;color:var(--tx2);font-weight:600}
+.field input[type=text],.field input[type=password],.field input[type=number],.field textarea,.field select{
+  background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:none;width:100%;
+}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent)}
+.field textarea{resize:vertical;min-height:70px;line-height:1.6}
+.field .hint{font-size:11.5px;color:var(--tx2)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row > .grow{flex:1;min-width:0}
+.provider{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.provider .ph{display:flex;align-items:center;gap:6px}
+.provider .ph strong{flex:1;font-size:14px}
+.provider .badge{font-size:10.5px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--tx2)}
+.provider .badge.on{color:var(--ok);border-color:rgba(53,196,138,.45)}
+.provider .badge.off{color:var(--warn);border-color:rgba(240,180,41,.4)}
+.key-row{display:flex;gap:6px}
+.key-row input{flex:1;font-family:var(--mono);font-size:12.5px}
+.mini{font-size:12px;padding:5px 9px;border-radius:8px;border:1px solid var(--line);color:var(--tx2)}
+.mini:hover{color:var(--tx);border-color:var(--accent)}
+.section-title{font-size:12.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--tx2);font-weight:700;margin-top:4px}
+.note{font-size:12.5px;color:var(--tx2);border-inline-start:3px solid var(--accent);padding:2px 10px;line-height:1.6}
+.toast{
+  position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));inset-inline:0;margin:auto;width:max-content;max-width:90vw;
+  background:var(--bg3);border:1px solid var(--line);color:var(--tx);border-radius:999px;padding:8px 16px;font-size:13px;
+  z-index:80;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;box-shadow:var(--shadow);
+}
+.toast.show{opacity:1;transform:none}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ---------- إضافات: مكتبة الأوامر، البحث في كل الرسائل، النسخ الاحتياطي ---------- */
+.flash{animation:flashmsg 1.7s ease}
+@keyframes flashmsg{0%,55%{background:rgba(91,140,255,.22)}100%{background:transparent}}
+.prompt-list{display:flex;flex-direction:column;gap:10px}
+.prompt-card{
+  border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;
+  text-align:start;display:flex;flex-direction:column;gap:3px;width:100%;
+}
+.prompt-card:hover{border-color:var(--accent)}
+.prompt-card strong{font-size:14px}
+.prompt-card span{font-size:12px;color:var(--tx2);line-height:1.5}
+.search-results{display:flex;flex-direction:column;gap:8px}
+.sr-item{
+  border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:9px 11px;
+  text-align:start;display:flex;flex-direction:column;gap:4px;width:100%;
+}
+.sr-item:hover{border-color:var(--accent)}
+.sr-item .sr-top{font-size:11.5px;color:var(--tx2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sr-item .sr-snip{font-size:13.5px;line-height:1.65;overflow-wrap:anywhere}
+.sr-item mark{background:rgba(91,140,255,.35);color:inherit;border-radius:4px;padding:0 2px}
+.backup-state{font-size:12px;color:var(--tx2)}
+/* ---------- إضافات: الأدوات (tool calling) ---------- */
+.tool-line{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--tx2);
+  border:1px solid var(--line);background:var(--bg3);border-radius:10px;padding:5px 9px;margin-top:8px;
+}
+.tool-line .tl-ico{font-size:13px}
+.tool-line .tl-name{font-weight:600;color:var(--tx)}
+.tool-line.bad{border-color:rgba(240,180,41,.45);color:var(--warn)}
+.tool-src{font-size:11.5px;color:var(--tx2);margin-top:4px;line-height:1.8}
+.tool-src a{color:var(--accent);text-decoration:underline}
+.tool-media{margin-top:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.tool-media img{max-width:100%;border-radius:10px;border:1px solid var(--line)}
+.tool-script{margin-top:8px;font-size:12px;color:var(--tx2)}
+.tool-script summary{cursor:pointer;color:var(--accent)}
+.tool-script pre{
+  direction:ltr;text-align:left;background:var(--code-bg);border:1px solid var(--line);border-radius:10px;
+  padding:10px;overflow-x:auto;font-family:var(--mono);font-size:11.5px;max-height:220px;
+}
+.tool-card .hint{line-height:1.6}
+/* ---------- إضافات: شريحة المهارة ---------- */
+.skill-chip[hidden]{display:none}
+.skill-chip{
+  display:flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--accent);
+  border-radius:999px;padding:4px 10px;margin:0 auto 8px;width:max-content;max-width:100%;font-size:12.5px;
+}
+.skill-chip .sc-label{font-weight:700}
+.skill-chip .sc-desc{color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.skill-chip .sc-x{border:1px solid var(--line);border-radius:50%;width:20px;height:20px;display:grid;place-items:center;font-size:11px;color:var(--tx2)}
+.skill-chip .sc-x:hover{color:var(--danger);border-color:var(--danger)}
+.prompt-card.active-skill{border-color:var(--accent);background:var(--bg3)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="overlay" id="overlay"></div>
+
+  <!-- الشريط الجانبي: المحادثات -->
+  <aside class="sidebar" id="sidebar" aria-label="المحادثات">
+    <div class="side-head">
+      <div class="brand"><span class="dot"></span> شات مينا</div>
+      <button class="btn primary block" id="newChatBtn">+ محادثة جديدة</button>
+      <div class="side-search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="convSearch" type="search" placeholder="دوّر على محادثة…" aria-label="بحث في المحادثات">
+      </div>
+    </div>
+    <div class="conv-list" id="convList"></div>
+    <div class="side-foot">
+      <button class="btn" id="settingsBtn" style="flex:1">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.4a7.6 7.6 0 0 0 0-2.8l1.6-1.2-1.9-3.3-1.9.8a7.6 7.6 0 0 0-2.4-1.4L14.5 3h-3.8l-.3 2.5a7.6 7.6 0 0 0-2.4 1.4l-1.9-.8L4.2 9.4l1.6 1.2a7.6 7.6 0 0 0 0 2.8l-1.6 1.2 1.9 3.3 1.9-.8a7.6 7.6 0 0 0 2.4 1.4l.3 2.5h3.8l.3-2.5a7.6 7.6 0 0 0 2.4-1.4l1.9.8 1.9-3.3z"/></svg>
+        الإعدادات
+      </button>
+      <button class="btn" id="themeBtn" style="flex:0 0 auto" title="تبديل الوضع" aria-label="تبديل الوضع"></button>
+    </div>
+  </aside>
+
+  <!-- المنطقة الرئيسية -->
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menuBtn" aria-label="المحادثات">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <h1 id="chatTitle">محادثة جديدة</h1>
+      <button class="icon-btn" id="themeBtn2" aria-label="تبديل الوضع">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
+      </button>
+      <button class="icon-btn" id="searchAllBtn" aria-label="بحث في كل الرسائل" title="بحث في كل الرسائل">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <button class="icon-btn" id="exportBtn" aria-label="تصدير المحادثة">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
+      </button>
+    </header>
+
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+
+    <div class="composer-wrap">
+      <div class="skill-chip" id="skillChip" hidden></div>
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="اكتب رسالتك هنا…" aria-label="رسالتك"></textarea>
+        <button class="send" id="sendBtn" type="submit" aria-label="إرسال">
+          <svg viewBox="0 0 24 24"><path d="m4 12 16-8-6 8 6 8z"/></svg>
+        </button>
+      </form>
+      <div class="composer-foot">
+        <label class="toggle" title="يستخدم بحث المزوّد لو موجود">
+          <input type="checkbox" id="webToggle"> بحث في الويب
+        </label>
+        <span id="webNote" class="warnline" hidden>المزوّد الحالي مش بيدعم البحث</span>
+        <button class="mini" id="skillsBtn" type="button" title="مهارة للمحادثة">🎯 مهارة</button>
+        <button class="mini" id="attachBtn" type="button" title="ارفق ملف نصي">📎 ملف</button>
+        <input type="file" id="attachInput" multiple hidden>
+        <span id="attachNote" class="hint" hidden></span>
+        <button class="mini" id="promptLibBtn" type="button" title="مكتبة أوامر جاهزة">⚡ أوامر جاهزة</button>
+        <span style="margin-inline-start:auto" id="charCount">0 حرف</span>
+        <span class="pill" id="convCharCount" title="عدد حروف المحادثة كلها">المحادثة: 0 حرف</span>
+        <span id="providerPill" class="pill">—</span>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- نافذة الإعدادات -->
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="settingsTitle">الإعدادات</h2>
+      <button class="icon-btn" id="closeSettings" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="note" id="rotationNote"></div>
+
+      <div class="section-title">المزوّدون (بالترتيب)</div>
+      <div id="providerList" style="display:flex;flex-direction:column;gap:10px"></div>
+      <button class="btn" id="addProviderBtn">+ ضيف مزوّد</button>
+
+      <div class="section-title">إعدادات الموديل</div>
+      <div class="field">
+        <label for="systemPrompt">System prompt</label>
+        <textarea id="systemPrompt" placeholder="مثال: انت مساعد مفيد. رد بالعربي المصري باختصار."></textarea>
+        <span class="hint">بيتبعت مع كل رسالة قبل المحادثة.</span>
+      </div>
+      <div class="row">
+        <div class="field grow">
+          <label for="temperature">Temperature: <span id="tempVal">0.7</span></label>
+          <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7">
+        </div>
+        <div class="field" style="width:130px">
+          <label for="maxTokens">Max tokens</label>
+          <input type="number" id="maxTokens" min="16" max="32000" step="16" value="1024">
+        </div>
+      </div>
+
+      <div class="section-title">البيانات</div>
+      <div class="row">
+        <button class="btn" id="exportAllBtn">تصدير كل المحادثات (JSON)</button>
+        <button class="btn danger" id="clearAllBtn">مسح كل المحادثات</button>
+      </div>
+      <div class="row">
+        <button class="btn" id="resetSettingsBtn">إرجاع إعدادات المزوّدين للافتراضي</button>
+      </div>
+      <p class="hint" style="font-size:12px;color:var(--tx2);margin:0">
+        كل حاجة بتتحفظ في المتصفح نفسه (localStorage). لو مسحت بيانات المتصفح، المحادثات والإعدادات بتتمسح.
+        <br>مفاتيحك بتتحفظ في متصفحك بس، ومش بتتبعت لحد غير المزوّد اللي انت اخترته.
+        <br><span id="installHint" hidden>النسخة دي على لينك، فتقدر تثبتها كتطبيق من قائمة المتصفح (Add to Home screen) وتفتحها من غير نت.</span>
+      </p>
+
+      <div class="section-title">المهارات (تقدر تعدّل نصها)</div>
+      <div id="skillSettings" style="display:flex;flex-direction:column;gap:10px"></div>
+
+      <div class="section-title">الأدوات</div>
+      <div id="toolList" style="display:flex;flex-direction:column;gap:10px"></div>
+      <p class="hint" style="font-size:12px;color:var(--tx2);margin:0">
+        كل أداة ليها مفتاح تشغيل لوحدها، و endpoint ومفتاح لو الخدمة محتاجة. اللي شغال جوه المتصفح مكتوب جنبه، واللي المتصفح بيمنعه بيتقال صريح في المحادثة.
+      </p>
+
+      <div class="section-title">النسخ الاحتياطي</div>
+      <div class="row">
+        <button class="btn" id="backupExportBtn">نسخة احتياطية كاملة (JSON)</button>
+        <button class="btn" id="backupImportBtn">استيراد نسخة</button>
+        <input type="file" id="backupFile" accept=".json,application/json" hidden>
+      </div>
+      <div class="row">
+        <button class="btn" id="backupRestoreBtn">استرجاع النسخة التلقائية</button>
+        <span class="backup-state" id="backupState">—</span>
+      </div>
+      <p class="hint" style="font-size:12px;color:var(--tx2);margin:0">
+        النسخة الكاملة فيها المحادثات كلها برسايلها والإعدادات. والاستيراد بيضيف اللي مش موجود بس، مش بيكرّر.
+        والتطبيق بيحفظ نسخة أمان تلقائية لوحده في المتصفح بعد كل تغيير، تقدر ترجعها من الزرار اللي فوق.
+      </p>
+    </div>
+  </div>
+</div>
+
+
+<!-- نافذة مكتبة الأوامر الجاهزة -->
+<div class="modal" id="promptModal" role="dialog" aria-modal="true" aria-labelledby="promptTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="promptTitle">أوامر جاهزة</h2>
+      <button class="icon-btn" id="closePrompt" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="note">دوس على أي أمر وهو بينزل في مربع الكتابة، ومش بيتبعت لوحده. لو فيه [قوسين] اكتب مكانهم اللي انت عايزه وبعدين ابعت.</div>
+      <div class="prompt-list" id="promptList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة البحث في كل الرسائل -->
+<div class="modal" id="searchModal" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="searchTitle">بحث في كل الرسائل</h2>
+      <button class="icon-btn" id="closeSearch" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <input type="search" id="allSearchInput" placeholder="اكتب كلمة…" aria-label="بحث في كل الرسائل">
+        <span class="hint" id="searchHint">بيدوّر في نص كل الرسائل في كل المحادثات، مش في العناوين بس.</span>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+</div>
+
+<!-- نافذة المهارات -->
+<div class="modal" id="skillsModal" role="dialog" aria-modal="true" aria-labelledby="skillsTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="skillsTitle">مهارات المحادثة</h2>
+      <button class="icon-btn" id="closeSkills" aria-label="إغلاق">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="note">المهارة بتغيّر طريقة رد الموديل في المحادثة دي بس، وتقدر تشيلها في أي وقت من علامة ✕ فوق مربع الكتابة. اختيارك بيتحفظ مع المحادثة.</div>
+      <div class="note" style="border-inline-start-color:var(--warn)">حد لازم تعرفه: مهارة الفيديو بتطلع لك الباكدج كامل (نوع الفيديو، الهيكل، السكريبت، المشاهد بوقتها، نص الصوت، الكابشن، العنوان والوصف والتاجات). الفيديو نفسه بيتعمل من API الفيديو لو اشتغل، أو بإيدك من الباكدج — المتصفح مش بيرندر الملف النهائي.</div>
+      <div class="prompt-list" id="skillsList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   شات مينا — تطبيق محادثة في ملف واحد
+   كل حاجة في المتصفح: مفيش سيرفر ولا build.
+   ============================================================ */
+
+/* ---------- تخزين آمن (localStorage ممكن يفشل أو يترفض) ---------- */
+var Store = {
+  get: function (k, fallback) {
+    try {
+      var raw = localStorage.getItem(k);
+      if (raw === null) return fallback;
+      return JSON.parse(raw);
+    } catch (e) { return fallback; }
+  },
+  set: function (k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+    catch (e) { toast("مش قادر أحفظ في المتصفح. يمكن المساحة اتملّت أو التخزين مقفول."); return false; }
+  },
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+var KEY_CONV = "mina.chat.conversations.v1";
+var KEY_SET = "mina.chat.settings.v1";
+var KEY_THEME = "mina.chat.theme.v1";
+
+/* ---------- المزوّدين الافتراضيين ----------
+   الترتيب من الأسرع للأبطأ. لو مزوّد معندوش مفتاح بيتخطّى.
+   البحث في الويب بيشتغل بس مع OpenRouter (إضافة web بتاعتهم). */
+var DEFAULT_KEY = "";
+var DEFAULT_PROVIDERS = [
+  { id: "groq", name: "Groq", baseUrl: "https://api.groq.com/openai/v1",
+    model: "llama-3.3-70b-versatile", key: "", webSearch: false,
+    keyUrl: "https://console.groq.com/keys", note: "أسرع واحد في الردود" },
+  { id: "gemini", name: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-3.8-flash", key: "", webSearch: false,
+    keyUrl: "https://aistudio.google.com/apikey", note: "طبقة مجانية سخية" },
+  { id: "openrouter", name: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1",
+    model: "openrouter/free", key: DEFAULT_KEY, webSearch: true,
+    keyUrl: "https://openrouter.ai/keys", note: "بيختار موديل مجاني أوتوماتيك" },
+  { id: "deepseek", name: "DeepSeek", baseUrl: "https://api.deepseek.com/v1",
+    model: "deepseek-chat", key: "", webSearch: false,
+    keyUrl: "https://platform.deepseek.com/api_keys", note: "مش مجاني: محتاج رصيد مدفوع" }
+];
+
+var DEFAULT_SETTINGS = {
+  providers: DEFAULT_PROVIDERS,
+  systemPrompt: "",
+  temperature: 0.7,
+  maxTokens: 1024
+};
+
+/* ---------- الحالة ---------- */
+var state = {
+  settings: null,
+  conversations: [],
+  currentId: null,
+  streaming: false,
+  abort: null,
+  search: "",
+  lastProvider: null
+};
+
+/* ---------- أدوات مساعدة ---------- */
+function $(sel, root) { return (root || document).querySelector(sel); }
+function el(tag, cls, txt) {
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (txt != null) n.textContent = txt;
+  return n;
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+var toastTimer = null;
+function toast(msg) {
+  var t = $("#toast");
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2200);
+}
+/* نسخ للنافذة — ممكن يفشل لو الصفحة مش في سياق آمن */
+function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast("اتنسخ ✓"); },
+        function () { fallbackCopy(text); });
+      return;
+    }
+  } catch (e) { /* بنكمّل على الطريقة القديمة */ }
+  fallbackCopy(text);
+}
+function fallbackCopy(text) {
+  try {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    var ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    toast(ok ? "اتنسخ ✓" : "المتصفح منع النسخ");
+  } catch (e) { toast("المتصفح منع النسخ"); }
+}
+
+/* ---------- Markdown بسيط وآمن (بنهرّب الأول وبعدين ننسّق) ---------- */
+function inlineMd(s) {
+  var links = [];
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (m, txt, url) {
+    links.push('<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + txt + "</a>");
+    return "\u0000L" + (links.length - 1) + "\u0000";
+  });
+  s = s.replace(/`([^`\n]+)`/g, function (m, c) { return "<code>" + c + "</code>"; });
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[\s،(])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+  s = s.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)\u0000]+)/g, function (m, pre, url) {
+    return pre + '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + "</a>";
+  });
+  s = s.replace(/\u0000L(\d+)\u0000/g, function (m, i) { return links[+i] || ""; });
+  return s;
+}
+function codeBlockHtml(lang, code) {
+  var l = (lang || "code").toLowerCase();
+  return '<div class="code-block"><div class="code-head"><span class="code-lang">' + esc(l) +
+    '</span><button class="copy-code" type="button">نسخ</button></div><pre><code>' +
+    esc(code) + "</code></pre></div>";
+}
+function renderMd(src) {
+  var lines = String(src == null ? "" : src).replace(/\r\n?/g, "\n").split("\n");
+  var out = [], i = 0;
+  var reUl = /^\s*[-*+]\s+/, reOl = /^\s*\d+[.)]\s+/;
+  while (i < lines.length) {
+    var line = lines[i];
+    var fence = line.match(/^\s*```(.*)$/);
+    if (fence) {
+      var lang = (fence[1] || "").trim().split(/\s+/)[0];
+      var buf = []; i++;
+      while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) { buf.push(lines[i]); i++; }
+      i++;
+      out.push(codeBlockHtml(lang, buf.join("\n")));
+      continue;
+    }
+    if (/^\s*$/.test(line)) { i++; continue; }
+    var h = line.match(/^(#{1,4})\s+(.*)$/);
+    if (h) { out.push("<h" + h[1].length + ">" + inlineMd(esc(h[2])) + "</h" + h[1].length + ">"); i++; continue; }
+    if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
+    if (/^\s*>\s?/.test(line)) {
+      var q = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+      out.push("<blockquote>" + renderMd(q.join("\n")) + "</blockquote>");
+      continue;
+    }
+    if (reUl.test(line) || reOl.test(line)) {
+      var ordered = reOl.test(line), items = [], re = ordered ? reOl : reUl;
+      while (i < lines.length && re.test(lines[i])) {
+        var item = lines[i].replace(re, ""); i++;
+        while (i < lines.length && /^\s{2,}\S/.test(lines[i]) && !re.test(lines[i])) { item += "\n" + lines[i].trim(); i++; }
+        items.push("<li>" + inlineMd(esc(item)) + "</li>");
+      }
+      out.push(ordered ? "<ol>" + items.join("") + "</ol>" : "<ul>" + items.join("") + "</ul>");
+      continue;
+    }
+    var para = [line]; i++;
+    while (i < lines.length && !/^\s*$/.test(lines[i]) && !/^\s*```/.test(lines[i]) &&
+           !/^(#{1,4})\s/.test(lines[i]) && !reUl.test(lines[i]) && !reOl.test(lines[i]) && !/^\s*>/.test(lines[i])) {
+      para.push(lines[i]); i++;
+    }
+    out.push("<p>" + inlineMd(esc(para.join("\n"))).replace(/\n/g, "<br>") + "</p>");
+  }
+  return out.join("");
+}
+
+/* ---------- تحميل وحفظ ---------- */
+function loadSettings() {
+  var saved = Store.get(KEY_SET, null);
+  var s = {
+    providers: DEFAULT_PROVIDERS.slice(),
+    systemPrompt: DEFAULT_SETTINGS.systemPrompt,
+    temperature: DEFAULT_SETTINGS.temperature,
+    maxTokens: DEFAULT_SETTINGS.maxTokens
+  };
+  if (saved && typeof saved === "object") {
+    if (Array.isArray(saved.providers) && saved.providers.length) {
+      s.providers = saved.providers.map(function (p) {
+        return {
+          id: String(p.id || uid()),
+          name: String(p.name || "مزوّد"),
+          baseUrl: String(p.baseUrl || ""),
+          model: String(p.model || ""),
+          key: String(p.key || ""),
+          webSearch: !!p.webSearch,
+          keyUrl: String(p.keyUrl || ""),
+          note: String(p.note || "")
+        };
+      });
+    }
+    if (typeof saved.systemPrompt === "string") s.systemPrompt = saved.systemPrompt;
+    if (typeof saved.temperature === "number" && isFinite(saved.temperature)) s.temperature = saved.temperature;
+    if (typeof saved.maxTokens === "number" && isFinite(saved.maxTokens)) s.maxTokens = saved.maxTokens;
+  }
+  return s;
+}
+function saveSettings() { Store.set(KEY_SET, state.settings); }
+function saveConvs() { Store.set(KEY_CONV, state.conversations); }
+
+function loadConvs() {
+  var list = Store.get(KEY_CONV, []);
+  if (!Array.isArray(list)) list = [];
+  state.conversations = list.filter(function (c) { return c && c.id && Array.isArray(c.messages); }).map(function (c) {
+    return {
+      id: String(c.id),
+      title: String(c.title || "محادثة"),
+      createdAt: c.createdAt || Date.now(),
+      updatedAt: c.updatedAt || c.createdAt || Date.now(),
+      messages: c.messages.filter(function (m) { return m && (m.role === "user" || m.role === "assistant"); })
+        .map(function (m) {
+          return {
+            id: m.id || uid(), role: m.role, content: String(m.content || ""),
+            createdAt: m.createdAt || Date.now(), providerName: m.providerName || "",
+            model: m.model || "", error: m.error || null
+          };
+        })
+    };
+  });
+}
+
+function currentConv() {
+  for (var i = 0; i < state.conversations.length; i++) if (state.conversations[i].id === state.currentId) return state.conversations[i];
+  return null;
+}
+function newConv() {
+  var c = { id: uid(), title: "محادثة جديدة", createdAt: Date.now(), updatedAt: Date.now(), messages: [] };
+  state.conversations.unshift(c);
+  state.currentId = c.id;
+  saveConvs();
+  return c;
+}
+function touchConv(c) { c.updatedAt = Date.now(); saveConvs(); }
+
+/* ---------- قائمة المحادثات ---------- */
+function renderConvList() {
+  var box = $("#convList");
+  box.innerHTML = "";
+  var q = state.search.trim().toLowerCase();
+  var list = state.conversations.slice().sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+  if (q) {
+    list = list.filter(function (c) {
+      if (c.title.toLowerCase().indexOf(q) >= 0) return true;
+      for (var i = 0; i < c.messages.length; i++) {
+        if ((c.messages[i].content || "").toLowerCase().indexOf(q) >= 0) return true;
+      }
+      return false;
+    });
+  }
+  if (!list.length) {
+    box.appendChild(el("div", "empty", q ? "مفيش نتائج للبحث." : "لسه مفيش محادثات. ابدأ واحدة جديدة."));
+    return;
+  }
+  list.forEach(function (c) {
+    var row = el("div", "conv" + (c.id === state.currentId ? " active" : ""));
+    row.setAttribute("role", "button");
+    row.tabIndex = 0;
+    var t = el("div", "t", c.title || "محادثة");
+    var more = el("button", "more", "⋯");
+    more.setAttribute("aria-label", "خيارات المحادثة");
+    row.appendChild(t); row.appendChild(more);
+    function open() { state.currentId = c.id; closeSidebar(); renderAll(); }
+    row.addEventListener("click", function (ev) { if (ev.target !== more) open(); });
+    row.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
+    more.addEventListener("click", function (ev) { ev.stopPropagation(); convMenu(c); });
+    box.appendChild(row);
+  });
+}
+
+/* قائمة خيارات المحادثة (إعادة تسمية / تصدير / حذف) */
+function convMenu(c) {
+  var action = window.prompt("اكتب: rename لإعادة التسمية، md للتصدير Markdown، json للتصدير JSON، delete للحذف", "rename");
+  if (!action) return;
+  action = action.trim().toLowerCase();
+  if (action === "rename" || action === "r") {
+    var name = window.prompt("الاسم الجديد:", c.title);
+    if (name && name.trim()) { c.title = name.trim().slice(0, 80); touchConv(c); renderAll(); }
+  } else if (action === "md") {
+    exportConv(c, "md");
+  } else if (action === "json") {
+    exportConv(c, "json");
+  } else if (action === "delete" || action === "d") {
+    deleteConv(c);
+  } else {
+    toast("مش فاهم الأمر. اكتب rename أو md أو json أو delete.");
+  }
+}
+function deleteConv(c) {
+  if (!window.confirm("تحذف المحادثة «" + c.title + "» نهائي؟")) return;
+  state.conversations = state.conversations.filter(function (x) { return x.id !== c.id; });
+  if (state.currentId === c.id) state.currentId = state.conversations.length ? state.conversations[0].id : null;
+  saveConvs(); renderAll();
+  toast("اتحذفت");
+}
+
+/* ---------- تصدير ---------- */
+function download(name, text, mime) {
+  try {
+    var blob = new Blob([text], { type: mime + ";charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
+    toast("جاري التنزيل: " + name);
+  } catch (e) { toast("التنزيل فشل في المتصفح ده."); }
+}
+function safeName(s) { return String(s || "chat").replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 40); }
+function toMarkdown(c) {
+  var out = ["# " + (c.title || "محادثة"), "", "_" + new Date(c.createdAt).toLocaleString("ar-EG") + "_", ""];
+  c.messages.forEach(function (m) {
+    out.push(m.role === "user" ? "## أنا" : "## المساعد" + (m.providerName ? " (" + m.providerName + ")" : ""));
+    out.push(""); out.push(m.content || ""); out.push("");
+  });
+  return out.join("\n");
+}
+function exportConv(c, fmt) {
+  if (!c) { toast("مفيش محادثة مفتوحة."); return; }
+  if (fmt === "json") download(safeName(c.title) + ".json", JSON.stringify(c, null, 2), "application/json");
+  else download(safeName(c.title) + ".md", toMarkdown(c), "text/markdown");
+}
+
+/* ---------- عرض الرسائل ---------- */
+function emptyState() {
+  var d = el("div", "empty");
+  d.innerHTML = "<h2>ابدأ الكلام</h2>" +
+    "<p>اكتب أي حاجة تحت. التطبيق بيروح للمزوّد اللي معاه مفتاح، ولو وصل لحد الطلبات بينقل لواحد تاني لوحده.</p>" +
+    "<p>المفاتيح والإعدادات من زرار ⚙️.</p>";
+  return d;
+}
+function scrollBottom(force) {
+  var box = $("#msgs");
+  if (!box) return;
+  var near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
+  if (force || near) box.scrollTop = box.scrollHeight;
+}
+function errHtml(err) {
+  return '<div class="err"><b>' + esc(err.title || "حصلت مشكلة") + "</b>" +
+    esc(err.detail || "") + (err.hint ? '<div class="hint">' + esc(err.hint) + "</div>" : "") + "</div>";
+}
+function msgNode(m, c) {
+  var wrap = el("div", "msg " + (m.role === "user" ? "user" : "assistant"));
+  wrap.dataset.id = m.id;
+
+  var meta = el("div", "msg-meta");
+  meta.appendChild(el("span", "who", m.role === "user" ? "أنا" : "المساعد"));
+  if (m.role === "assistant" && m.providerName) {
+    meta.appendChild(el("span", "answered-by", "· اتجاوب من " + m.providerName + (m.model ? " · " + m.model : "")));
+  }
+  var count = el("span", "chars", (m.content || "").length + " حرف");
+  meta.appendChild(count);
+
+  var bubble = el("div", "bubble");
+  var body = el("div", "md");
+  if (m.error) body.innerHTML = errHtml(m.error);
+  else body.innerHTML = renderMd(m.content);
+  bubble.appendChild(body);
+
+  var actions = el("div", "msg-actions");
+  actions.appendChild(actBtn("نسخ", function () { copyText(m.content || ""); }));
+  actions.appendChild(actBtn("تعديل", function () { startEdit(wrap, m, c, body, bubble); }));
+  if (m.role === "assistant") {
+    if (m.error) actions.appendChild(actBtn("جرّب تاني", function () { regenerate(m, c); }));
+    else actions.appendChild(actBtn("إعادة توليد", function () { regenerate(m, c); }));
+  }
+  actions.appendChild(actBtn("حذف", function () {
+    c.messages = c.messages.filter(function (x) { return x.id !== m.id; });
+    touchConv(c); renderAll();
+  }, "del"));
+
+  wrap.appendChild(meta); wrap.appendChild(bubble); wrap.appendChild(actions);
+  return wrap;
+}
+function actBtn(label, fn, extra) {
+  var b = el("button", "act" + (extra ? " " + extra : ""), label);
+  b.type = "button";
+  b.addEventListener("click", fn);
+  return b;
+}
+function startEdit(wrap, m, c, body, bubble) {
+  var ta = document.createElement("textarea");
+  ta.value = m.content || "";
+  ta.style.width = "100%"; ta.style.minHeight = "90px"; ta.style.background = "var(--bg3)";
+  ta.style.border = "1px solid var(--line)"; ta.style.borderRadius = "10px";
+  ta.style.padding = "8px"; ta.style.color = "var(--tx)"; ta.style.font = "inherit";
+  var bar = el("div", "row"); bar.style.marginTop = "8px";
+  var save = el("button", "mini", "حفظ وإرسال");
+  var cancel = el("button", "mini", "إلغاء");
+  save.type = "button"; cancel.type = "button";
+  bar.appendChild(save); bar.appendChild(cancel);
+  body.innerHTML = ""; body.appendChild(ta); body.appendChild(bar);
+  ta.focus();
+  cancel.addEventListener("click", function () { renderAll(); });
+  save.addEventListener("click", function () {
+    var val = ta.value.trim();
+    if (!val) { toast("الرسالة فاضية."); return; }
+    m.content = val;
+    var idx = c.messages.indexOf(m);
+    c.messages = c.messages.slice(0, idx + 1);
+    touchConv(c); renderAll();
+    if (m.role === "user") {
+      if (!usableProviders().length) { toast("مفيش مزوّد معاه مفتاح."); openSettings(); }
+      else runTurn(c);
+    }
+  });
+}
+function regenerate(m, c) {
+  if (state.streaming) { toast("استنى الرد الحالي يخلص."); return; }
+  var idx = c.messages.indexOf(m);
+  if (idx < 0) return;
+  c.messages = c.messages.slice(0, idx);
+  touchConv(c); renderAll();
+  if (!c.messages.some(function (x) { return x.role === "user"; })) { toast("مفيش رسالة قبل دي."); return; }
+  if (!usableProviders().length) { toast("مفيش مزوّد معاه مفتاح."); openSettings(); return; }
+  runTurn(c);
+}
+
+/* ---------- عرض كامل ---------- */
+function renderAll() {
+  var c = currentConv();
+  $("#chatTitle").textContent = c ? c.title : "محادثة جديدة";
+  renderConvList();
+  var box = $("#msgs");
+  box.innerHTML = "";
+  if (!c || !c.messages.length) { box.appendChild(emptyState()); }
+  else c.messages.forEach(function (m) { box.appendChild(msgNode(m, c)); });
+  scrollBottom(true);
+  updateProviderPill();
+}
+function updateProviderPill() {
+  var p = firstUsableProvider();
+  var pill = $("#providerPill");
+  if (!p) { pill.textContent = "مفيش مفتاح"; pill.title = "افتح الإعدادات وحط مفتاح API"; return; }
+  var n = usableProviders().length;
+  pill.textContent = p.name + (n > 1 ? " +" + (n - 1) : "");
+  pill.title = "بيبدأ بـ " + p.name + " ولو وصل لحد الطلبات بينقل للي بعده";
+}
+
+/* ============================================================
+   الشبكة: طلب واحد لمزوّد واحد + تنقّل بين المزوّدين
+   ============================================================ */
+function usableProviders() {
+  return (state.settings.providers || []).filter(function (p) {
+    return p && p.key && p.key.trim() && p.baseUrl && p.model;
+  });
+}
+function firstUsableProvider() { var l = usableProviders(); return l.length ? l[0] : null; }
+
+function buildMessages(c) {
+  var out = [];
+  var sp = (state.settings.systemPrompt || "").trim();
+  if (sp) out.push({ role: "system", content: sp });
+  c.messages.forEach(function (m) {
+    if (!m.error && m.content && (m.role === "user" || m.role === "assistant")) {
+      out.push({ role: m.role, content: m.content });
+    }
+  });
+  return out;
+}
+
+function endpointOf(p) {
+  var base = String(p.baseUrl || "").trim().replace(/\/+$/, "");
+  if (!base) return "";
+  if (/\/chat\/completions$/.test(base)) return base;
+  return base + "/chat/completions";
+}
+
+/* رسالة خطأ مفهومة للإنسان، من غير stack trace */
+function humanError(err, provider) {
+  var name = provider ? provider.name : "المزوّد";
+  if (err && err.name === "AbortError") {
+    return { title: "وقفت الرد", detail: "الطلب اتلغى. تقدر تعيد التوليد." };
+  }
+  var st = err && err.status ? err.status : 0;
+  var raw = err && err.body ? String(err.body).replace(/\s+/g, " ").slice(0, 220) : "";
+  if (st === 401 || st === 403) {
+    return { title: "المفتاح مرفوض (" + st + ") من " + name,
+      detail: raw || "المزوّد رفض الـ API key.",
+      hint: "افتح الإعدادات وتأكد إن المفتاح صح وإنه بيتاع نفس المزوّد." };
+  }
+  if (st === 402) {
+    return { title: "الرصيد أو الحصة خلصت (402) في " + name,
+      detail: raw || "المزوّد بيقول إن مفيش رصيد كفاية.",
+      hint: "لو معاك مزوّد تاني بمفتاح، التطبيق بينقل له أوتوماتيك. غير كده استنى تجديد الحصة." };
+  }
+  if (st === 404) {
+    return { title: "الموديل مش موجود (404) في " + name,
+      detail: raw || "اسم الموديل غلط أو اتشال.",
+      hint: "غيّر اسم الموديل من الإعدادات." };
+  }
+  if (st === 429) {
+    return { title: "وصلت لحد الطلبات (429) في " + name,
+      detail: raw || "المزوّد بيقول استنى شوية قبل ما تبعت تاني.",
+      hint: "لو فيه مزوّد تاني بمفتاح، التطبيق بيجرّبه لوحده." };
+  }
+  if (st >= 500) {
+    return { title: "سيرفر " + name + " فيه مشكلة (" + st + ")",
+      detail: raw || "المشكلة عندهم مش عندك.",
+      hint: "جرّب تاني بعد شوية أو بدّل المزوّد." };
+  }
+  if (st) {
+    return { title: "الطلب اترفض (" + st + ") من " + name, detail: raw || "المزوّد رفض الطلب." };
+  }
+  return { title: "مش قادر أوصل لـ " + name,
+    detail: "يا إما النت قطع، يا إما المتصفح منع الطلب (CORS)، يا إما العنوان غلط.",
+    hint: "اتأكد من الـ Base URL في الإعدادات، ومن إن النت شغال." };
+}
+function isQuotaError(err) {
+  var s = err && err.status ? err.status : 0;
+  return s === 429 || s === 402;
+}
+
+/* طلب واحد. بيرجّع النص الكامل، وبينادي onDelta مع كل جزء */
+function streamChat(p, messages, onDelta, signal) {
+  var url = endpointOf(p);
+  if (!url) return Promise.reject({ title: "العنوان ناقص" });
+  var body = {
+    model: p.model,
+    messages: messages,
+    stream: true,
+    temperature: Number(state.settings.temperature)
+  };
+  if (state.settings.maxTokens > 0) body.max_tokens = Number(state.settings.maxTokens);
+  if ($("#webToggle").checked && p.webSearch) {
+    /* OpenRouter بس عندها إضافة بحث جاهزة */
+    body.plugins = [{ id: "web" }];
+  }
+  var headers = { "Content-Type": "application/json", "Authorization": "Bearer " + p.key };
+  if (p.id === "openrouter") {
+    headers["HTTP-Referer"] = "https://instinct.com";
+    headers["X-Title"] = "Mina Chat";
+  }
+  return fetch(url, { method: "POST", headers: headers, body: JSON.stringify(body), signal: signal })
+    .catch(function (e) {
+      if (e && e.name === "AbortError") throw e;
+      var err = new Error("network");
+      err.network = true;
+      throw err;
+    })
+    .then(function (res) {
+      if (!res.ok) {
+        return res.text().then(function (t) {
+          throw { status: res.status, body: t };
+        }, function () { throw { status: res.status, body: "" }; });
+      }
+      var ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!res.body || ct.indexOf("application/json") >= 0) {
+        return res.json().then(function (j) { return pickContent(j); });
+      }
+      return readStream(res, onDelta);
+    });
+}
+
+/* استخراج النص من رد عادي (مش streaming) */
+function pickContent(j) {
+  try {
+    var ch = j.choices && j.choices[0];
+    var c = ch && (ch.message ? ch.message.content : ch.text);
+    if (Array.isArray(c)) return c.map(function (x) { return x && (x.text || ""); }).join("");
+    return String(c || "");
+  } catch (e) { return ""; }
+}
+
+/* قراءة SSE جزء جزء */
+function readStream(res, onDelta) {
+  var reader = res.body.getReader();
+  var dec = new TextDecoder("utf-8");
+  var buf = "";
+  var full = "";
+  function handleLine(line) {
+    line = line.replace(/\r$/, "");
+    if (!line || line.charAt(0) === ":") return;
+    if (line.indexOf("data:") !== 0) return;
+    var payload = line.slice(5).trim();
+    if (!payload) return;
+    if (payload === "[DONE]") return;
+    var j;
+    try { j = JSON.parse(payload); } catch (e) { return; } /* سطر مقطوع: بنتخطاه */
+    var choice = j.choices && j.choices[0];
+    if (!choice) return;
+    var d = choice.delta || choice.message || {};
+    var piece = d.content;
+    if (Array.isArray(piece)) piece = piece.map(function (x) { return x && (x.text || ""); }).join("");
+    if (typeof piece === "string" && piece.length) {
+      full += piece;
+      onDelta(piece, full);
+    }
+  }
+  function pump() {
+    return reader.read().then(function (r) {
+      if (r.done) {
+        buf += dec.decode();
+        if (buf) buf.split("\n").forEach(handleLine);
+        return full;
+      }
+      buf += dec.decode(r.value, { stream: true });
+      var idx;
+      while ((idx = buf.indexOf("\n")) >= 0) {
+        handleLine(buf.slice(0, idx));
+        buf = buf.slice(idx + 1);
+      }
+      return pump();
+    });
+  }
+  return pump();
+}
+
+/* ---------- إرسال + تنقّل بين المزوّدين ---------- */
+function setBusy(on) {
+  state.streaming = on;
+  var btn = $("#sendBtn");
+  btn.classList.toggle("stop", on);
+  btn.innerHTML = on
+    ? '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="m4 12 16-8-6 8 6 8z"/></svg>';
+  btn.setAttribute("aria-label", on ? "إيقاف الرد" : "إرسال");
+  btn.type = on ? "button" : "submit";
+}
+function autoGrow() {
+  var ta = $("#input");
+  ta.style.height = "auto";
+  ta.style.height = Math.min(ta.scrollHeight, Math.round(window.innerHeight * 0.38)) + "px";
+}
+function updateCharCount() {
+  var v = $("#input").value;
+  $("#charCount").textContent = v.length + " حرف";
+}
+
+function send() {
+  if (state.streaming) return;
+  var text = $("#input").value.trim();
+  if (!text) return;
+  var list = usableProviders();
+  if (!list.length) {
+    toast("مفيش مزوّد معاه مفتاح. افتح الإعدادات.");
+    openSettings();
+    return;
+  }
+  var c = currentConv() || newConv();
+  var hadUser = c.messages.some(function (m) { return m.role === "user"; });
+  c.messages.push({ id: uid(), role: "user", content: text, createdAt: Date.now() });
+  if (!hadUser) c.title = text.replace(/\s+/g, " ").slice(0, 48);
+  $("#input").value = ""; autoGrow(); updateCharCount();
+  touchConv(c);
+  renderAll();
+  runTurn(c);
+}
+
+function runTurn(c) {
+  var order = usableProviders();
+  var am = { id: uid(), role: "assistant", content: "", createdAt: Date.now(), providerName: "", model: "", error: null };
+  c.messages.push(am);
+  renderAll();
+
+  var node = $('.msg[data-id="' + am.id + '"]');
+  var bodyEl = node ? node.querySelector(".md") : null;
+  var countEl = node ? node.querySelector(".chars") : null;
+  var paintTimer = 0;
+  function paint() {
+    if (!bodyEl) return;
+    bodyEl.innerHTML = renderMd(am.content) + '<span class="caret"></span>';
+    if (countEl) countEl.textContent = am.content.length + " حرف";
+    scrollBottom();
+  }
+  function schedulePaint() {
+    if (paintTimer) return;
+    paintTimer = setTimeout(function () { paintTimer = 0; paint(); }, 55);
+  }
+
+  setBusy(true);
+  if (bodyEl) bodyEl.innerHTML = '<span class="thinking"><i></i><i></i><i></i></span>';
+  var controller = new AbortController();
+  state.abort = controller;
+  var moved = [];
+
+  function step(i) {
+    if (i >= order.length) return Promise.resolve(false);
+    var p = order[i];
+    var gotFirst = false;
+    return streamChat(p, buildMessages(c), function (piece, full) {
+      if (!gotFirst) { gotFirst = true; am.content = ""; }
+      am.content = full;
+      schedulePaint();
+    }, controller.signal).then(function (finalText) {
+      if (!am.content) am.content = String(finalText || "");
+      am.providerName = p.name;
+      am.model = p.model;
+      am.error = null;
+      return true;
+    }, function (err) {
+      if (err && err.name === "AbortError") {
+        am.providerName = p.name; am.model = p.model;
+        am.error = humanError(err, p);
+        return false;
+      }
+      /* 429 أو 402: نجرب المزوّد اللي بعده والمحادثة زي ما هي */
+      if (isQuotaError(err) && i + 1 < order.length) {
+        moved.push(p.name);
+        am.content = "";
+        if (bodyEl) bodyEl.innerHTML = '<span class="thinking"><i></i><i></i><i></i></span>';
+        toast("الحد خلص في " + p.name + " — بنجرب " + order[i + 1].name);
+        return step(i + 1);
+      }
+      am.providerName = p.name; am.model = p.model;
+      am.error = humanError(err, p);
+      return false;
+    });
+  }
+
+  return step(0).then(function () {
+    clearTimeout(paintTimer);
+    state.abort = null;
+    setBusy(false);
+    if (!am.error && !am.content.trim()) {
+      am.error = { title: "رد فاضي", detail: "المزوّد رجّع رد من غير نص.", hint: "جرّب تعيد التوليد أو بدّل الموديل." };
+    }
+    if (!am.error && moved.length) {
+      /* سطر صغير بيقول مين رد بعد التنقّل */
+      am.content = am.content;
+    }
+    touchConv(c);
+    renderAll();
+  });
+}
+
+/* ============================================================
+   الإعدادات (المزوّدين والموديل)
+   ============================================================ */
+function openSettings() {
+  renderProviders();
+  $("#systemPrompt").value = state.settings.systemPrompt || "";
+  $("#temperature").value = state.settings.temperature;
+  $("#tempVal").textContent = String(state.settings.temperature);
+  $("#maxTokens").value = state.settings.maxTokens;
+  $("#settingsModal").classList.add("show");
+}
+function closeSettings() { $("#settingsModal").classList.remove("show"); }
+
+function renderProviders() {
+  var box = $("#providerList");
+  box.innerHTML = "";
+  $("#rotationNote").textContent = "لو مزوّد وصل لحد طلباته في اليوم، التطبيق بينقل لوحده للي بعده في القائمة، فبيفضل شغال لحد ما كلهم يخلصوا. مفيش حاجة اسمها غير محدود: ده ترتيب أولويات.";
+  state.settings.providers.forEach(function (p, idx) {
+    var card = el("div", "provider");
+    var head = el("div", "ph");
+    head.appendChild(el("strong", "", p.name || "مزوّد"));
+    var hasKey = !!(p.key && p.key.trim());
+    head.appendChild(el("span", "badge " + (hasKey ? "on" : "off"), hasKey ? "مفتاح متسجل" : "مفيش مفتاح"));
+    if (idx === 0) head.appendChild(el("span", "badge", "أول واحد"));
+    card.appendChild(head);
+
+    var f1 = el("div", "field");
+    f1.appendChild(el("label", "", "Base URL"));
+    var url = document.createElement("input");
+    url.type = "text"; url.value = p.baseUrl; url.dir = "ltr"; url.spellcheck = false;
+    url.addEventListener("change", function () { p.baseUrl = url.value.trim(); saveSettings(); updateProviderPill(); });
+    f1.appendChild(url);
+    card.appendChild(f1);
+
+    var f2 = el("div", "field");
+    f2.appendChild(el("label", "", "API key"));
+    var kr = el("div", "key-row");
+    var key = document.createElement("input");
+    key.type = "password"; key.value = p.key; key.dir = "ltr"; key.spellcheck = false;
+    key.placeholder = "الصق المفتاح هنا";
+    key.addEventListener("change", function () {
+      p.key = key.value.trim(); saveSettings(); renderProviders(); updateProviderPill();
+    });
+    var show = el("button", "mini", "إظهار"); show.type = "button";
+    show.addEventListener("click", function () {
+      if (key.type === "password") { key.type = "text"; show.textContent = "إخفاء"; }
+      else { key.type = "password"; show.textContent = "إظهار"; }
+    });
+    kr.appendChild(key); kr.appendChild(show);
+    f2.appendChild(kr);
+    if (p.keyUrl) {
+      var link = document.createElement("a");
+      link.href = p.keyUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
+      link.textContent = "هات مفتاح مجاني من هنا";
+      link.className = "hint"; link.style.color = "var(--accent)";
+      f2.appendChild(link);
+    }
+    if (p.note) f2.appendChild(el("span", "hint", p.note));
+    card.appendChild(f2);
+
+    var f3 = el("div", "field");
+    f3.appendChild(el("label", "", "Model id"));
+    var model = document.createElement("input");
+    model.type = "text"; model.value = p.model; model.dir = "ltr"; model.spellcheck = false;
+    model.addEventListener("change", function () { p.model = model.value.trim(); saveSettings(); });
+    f3.appendChild(model);
+    if (p.webSearch) f3.appendChild(el("span", "hint", "بيدعم البحث في الويب (إضافة web من المزوّد)."));
+    else f3.appendChild(el("span", "hint", "مفيش بحث في الويب من المزوّد ده."));
+    card.appendChild(f3);
+
+    var bar = el("div", "row");
+    var up = el("button", "mini", "▲"); up.type = "button"; up.title = "قدّمه";
+    up.disabled = idx === 0;
+    up.addEventListener("click", function () { moveProvider(idx, -1); });
+    var down = el("button", "mini", "▼"); down.type = "button"; down.title = "أخّره";
+    down.disabled = idx === state.settings.providers.length - 1;
+    down.addEventListener("click", function () { moveProvider(idx, 1); });
+    var del = el("button", "mini", "حذف"); del.type = "button";
+    del.addEventListener("click", function () {
+      if (state.settings.providers.length <= 1) { toast("لازم يفضل مزوّد واحد على الأقل."); return; }
+      if (!window.confirm("تحذف " + p.name + " من القائمة؟")) return;
+      state.settings.providers.splice(idx, 1);
+      saveSettings(); renderProviders(); updateProviderPill();
+    });
+    bar.appendChild(up); bar.appendChild(down);
+    bar.appendChild(el("span", "grow"));
+    bar.appendChild(del);
+    card.appendChild(bar);
+    box.appendChild(card);
+  });
+}
+function moveProvider(idx, dir) {
+  var arr = state.settings.providers;
+  var to = idx + dir;
+  if (to < 0 || to >= arr.length) return;
+  var tmp = arr[idx]; arr[idx] = arr[to]; arr[to] = tmp;
+  saveSettings(); renderProviders(); updateProviderPill();
+}
+
+/* ---------- الوضع الليلي/النهاري ---------- */
+function applyTheme(t) {
+  var theme = t === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", theme);
+  Store.set(KEY_THEME, theme);
+  var b = $("#themeBtn"), b2 = $("#themeBtn2");
+  var sun = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>';
+  var moon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  if (b) b.innerHTML = theme === "dark" ? sun : moon;
+  if (b2) b2.title = theme === "dark" ? "الوضع النهاري" : "الوضع الليلي";
+}
+function toggleTheme() {
+  applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+}
+
+/* ---------- الشريط الجانبي ---------- */
+function openSidebar() { $("#sidebar").classList.add("open"); $("#overlay").classList.add("show"); }
+function closeSidebar() { $("#sidebar").classList.remove("open"); $("#overlay").classList.remove("show"); }
+
+/* ---------- تحديث ملاحظة البحث ---------- */
+function updateWebNote() {
+  var on = $("#webToggle").checked;
+  var p = firstUsableProvider();
+  var note = $("#webNote");
+  if (!on) { note.hidden = true; return; }
+  if (!p) { note.hidden = false; note.textContent = "مفيش مزوّد بمفتاح"; return; }
+  if (!p.webSearch) {
+    note.hidden = false;
+    note.textContent = p.name + " مش بيدعم بحث في الويب — الرسالة هتتبعت من غير بحث";
+  } else {
+    note.hidden = true;
+  }
+}
+
+/* ============================================================
+   إضافات (فوق التطبيق زي ما هو، من غير ما نغيّر أساسياته)
+   1) نسخة احتياطية كاملة + استيراد
+   2) نسخة أمان تلقائية في localStorage
+   3) مكتبة أوامر جاهزة بتنزل في مربع الكتابة
+   4) عدّاد حروف المحادثة + بحث في كل الرسائل
+   ============================================================ */
+
+var KEY_BACKUP = "mina.chat.backup.v1"; /* نسخة الأمان التلقائية: مفتاح لوحده */
+
+/* ---------- 1) النسخة الاحتياطية والاستيراد ---------- */
+function pad2(n) { return (n < 10 ? "0" : "") + n; }
+
+function backupPayload() {
+  return {
+    app: "mina-chat",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    conversations: state.conversations,
+    settings: state.settings
+  };
+}
+function countMsgs(list) {
+  var n = 0;
+  (list || []).forEach(function (c) { n += (c && Array.isArray(c.messages) ? c.messages.length : 0); });
+  return n;
+}
+
+/* تنظيف محادثة جاية من ملف، بنفس شكل التخزين بتاع التطبيق */
+function cleanConv(c) {
+  return {
+    id: String(c.id),
+    title: String(c.title || "محادثة").slice(0, 120),
+    createdAt: Number(c.createdAt) || Date.now(),
+    updatedAt: Number(c.updatedAt) || Number(c.createdAt) || Date.now(),
+    messages: (Array.isArray(c.messages) ? c.messages : []).filter(function (m) {
+      return m && (m.role === "user" || m.role === "assistant");
+    }).map(function (m) {
+      return {
+        id: String(m.id || uid()), role: m.role, content: String(m.content || ""),
+        createdAt: Number(m.createdAt) || Date.now(),
+        providerName: String(m.providerName || ""), model: String(m.model || ""),
+        error: m.error || null
+      };
+    })
+  };
+}
+/* بيقبل ملف النسخة الكاملة أو ملف المحادثات القديم (مصفوفة) */
+function readBackupShape(obj) {
+  if (Array.isArray(obj)) return { conversations: obj, settings: null };
+  if (obj && Array.isArray(obj.conversations)) return { conversations: obj.conversations, settings: obj.settings || null };
+  return null;
+}
+function settingsFrom(obj) {
+  var s = {
+    providers: DEFAULT_PROVIDERS.slice(), systemPrompt: "",
+    temperature: DEFAULT_SETTINGS.temperature, maxTokens: DEFAULT_SETTINGS.maxTokens
+  };
+  if (obj && typeof obj === "object") {
+    if (Array.isArray(obj.providers) && obj.providers.length) {
+      s.providers = obj.providers.map(function (p) {
+        return {
+          id: String(p.id || uid()), name: String(p.name || "مزوّد"),
+          baseUrl: String(p.baseUrl || ""), model: String(p.model || ""),
+          key: String(p.key || ""), webSearch: !!p.webSearch,
+          keyUrl: String(p.keyUrl || ""), note: String(p.note || "")
+        };
+      });
+    }
+    if (typeof obj.systemPrompt === "string") s.systemPrompt = obj.systemPrompt;
+    if (typeof obj.temperature === "number" && isFinite(obj.temperature)) s.temperature = obj.temperature;
+    if (typeof obj.maxTokens === "number" && isFinite(obj.maxTokens)) s.maxTokens = obj.maxTokens;
+  }
+  return s;
+}
+
+/* بيضيف اللي مش موجود، ومش بيكرّر اللي موجود (بيطابق بالـ id) */
+function importBackupData(obj) {
+  var data = readBackupShape(obj);
+  if (!data) return { ok: false, error: "الملف ده مش نسخة احتياطية للتطبيق." };
+  var incoming = data.conversations.filter(function (c) { return c && c.id && Array.isArray(c.messages); });
+  if (!incoming.length) return { ok: false, error: "الملف مفيهوش محادثات." };
+
+  var addedConv = 0, mergedConv = 0, addedMsg = 0, settingsRestored = false;
+  incoming.forEach(function (raw) {
+    var conv = cleanConv(raw);
+    var existing = null;
+    for (var i = 0; i < state.conversations.length; i++) {
+      if (state.conversations[i].id === conv.id) { existing = state.conversations[i]; break; }
+    }
+    if (!existing) {
+      state.conversations.unshift(conv);
+      addedConv++; addedMsg += conv.messages.length;
+      return;
+    }
+    mergedConv++;
+    var have = {};
+    existing.messages.forEach(function (m) { have[m.id] = true; });
+    conv.messages.forEach(function (m) {
+      if (have[m.id]) return;
+      existing.messages.push(m); addedMsg++;
+    });
+    existing.messages.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+    if ((conv.updatedAt || 0) > (existing.updatedAt || 0)) existing.updatedAt = conv.updatedAt;
+    if ((!existing.title || existing.title === "محادثة جديدة") && conv.title) existing.title = conv.title;
+  });
+
+  /* الإعدادات بترجع بس لو التطبيق مفيهوش ولا مفتاح (حالة استرجاع) */
+  if (data.settings) {
+    var hasKey = (state.settings.providers || []).some(function (p) { return p && p.key && String(p.key).trim(); });
+    if (!hasKey) {
+      state.settings = settingsFrom(data.settings);
+      saveSettings(); settingsRestored = true;
+    }
+  }
+  return {
+    ok: true, addedConv: addedConv, mergedConv: mergedConv, addedMsg: addedMsg,
+    totalConv: state.conversations.length, settingsRestored: settingsRestored
+  };
+}
+
+function exportBackup() {
+  var n = state.conversations.length, msgs = countMsgs(state.conversations);
+  var d = new Date();
+  var name = "mina-chat-backup-" + d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + ".json";
+  download(name, JSON.stringify(backupPayload(), null, 2), "application/json");
+  toast("اتصدّر: " + n + " محادثة و " + msgs + " رسالة في ملف واحد");
+  return { conversations: n, messages: msgs, file: name };
+}
+
+function importBackupFile(file) {
+  var reader = new FileReader();
+  reader.onload = function () {
+    var obj;
+    try { obj = JSON.parse(String(reader.result || "")); }
+    catch (e) { toast("الملف مش JSON سليم."); return; }
+    var res = importBackupData(obj);
+    if (!res.ok) { toast(res.error); return; }
+    saveConvs();
+    if (!state.currentId && state.conversations.length) state.currentId = state.conversations[0].id;
+    renderAll(); updateBackupState();
+    toast("اتضاف " + res.addedConv + " محادثة و " + res.addedMsg + " رسالة" +
+      (res.mergedConv ? " (اتحدّثت " + res.mergedConv + " موجودة)" : "") +
+      (res.settingsRestored ? " · ورجعت الإعدادات" : ""));
+  };
+  reader.onerror = function () { toast("مش قادر أقرا الملف."); };
+  reader.readAsText(file);
+}
+
+/* ---------- 2) نسخة الأمان التلقائية ---------- */
+var safetyTimer = 0;
+function writeSafetyCopy() {
+  /* بنكتب نسخة بس لما يكون فيه محادثات، علشان ما نمسحش نسخة كويسة بحاجة فاضية */
+  if (!state.conversations.length) { updateBackupState(); return; }
+  Store.set(KEY_BACKUP, backupPayload());
+  updateBackupState();
+}
+function scheduleSafetyCopy() {
+  clearTimeout(safetyTimer);
+  safetyTimer = setTimeout(writeSafetyCopy, 900);
+}
+function readSafetyCopy() {
+  var b = Store.get(KEY_BACKUP, null);
+  var data = readBackupShape(b);
+  return data && data.conversations.length ? b : null;
+}
+function updateBackupState() {
+  var box = $("#backupState");
+  if (!box) return;
+  var b = readSafetyCopy();
+  if (!b) { box.textContent = "لسه مفيش نسخة تلقائية."; return; }
+  var when = b.exportedAt ? new Date(b.exportedAt).toLocaleString("ar-EG") : "";
+  box.textContent = "النسخة التلقائية: " + b.conversations.length + " محادثة · " +
+    countMsgs(b.conversations) + " رسالة" + (when ? " · " + when : "");
+}
+function restoreSafetyCopy() {
+  var b = readSafetyCopy();
+  if (!b) { toast("مفيش نسخة تلقائية محفوظة."); return; }
+  if (!window.confirm("هترجع النسخة التلقائية (" + b.conversations.length + " محادثة) وتتضاف للمحادثات اللي موجودة من غير تكرار. نكمل؟")) return;
+  var res = importBackupData(b);
+  if (!res.ok) { toast(res.error); return; }
+  saveConvs();
+  if (!state.currentId && state.conversations.length) state.currentId = state.conversations[0].id;
+  renderAll(); updateBackupState();
+  toast("اترجعت: " + res.addedConv + " محادثة و " + res.addedMsg + " رسالة");
+}
+
+/* ---------- 3) مكتبة الأوامر الجاهزة ---------- */
+var PROMPTS = [
+  {
+    title: "اكتبلي سكريبت فيديو",
+    hint: "سكريبت يوتيوب بالعربي المصري، 8 دقايق، جاهز للقراية بالصوت.",
+    text: "اكتبلي سكريبت فيديو يوتيوب عن [الموضوع]، طوله حوالي 8 دقايق، بالعربي المصري وبسيط ومفهوم. قسّمه لمقدمة وجسم وخاتمة، وأول 10 ثواني خلّيها جملة تشد اللي بيتفرج، وفي الآخر دعوة للاشتراك. اكتب السكريبت جاهز يتقرا بصوت عالي، وكل ما تيجي صورة أو حركة في الفيديو حطها في سطر لوحدها جنب الجملة اللي بتتقال في نفس اللحظة."
+  },
+  {
+    title: "اكتبلي ستوري بورد",
+    hint: "المشاهد بالثواني ووصف الصورة والحركة والانتقال.",
+    text: "حوّل الكلام اللي فوق لستوري بورد. لكل مشهد اكتب: رقم المشهد، والمدة بالثواني، واللي بيتقال في المشهد، ووصف الصورة أو الحركة بالتفصيل، والانتقال اللي بين المشهد واللي بعده. خلّي المشاهد فيها حركة مش صور ثابتة، وخلّي كل مشهد مرتبط بالجملة اللي بتتقال في نفس اللحظة."
+  },
+  {
+    title: "عنوان ووصف وتاجات",
+    hint: "3 عناوين + وصف كامل + tags جاهزة للصق في يوتيوب.",
+    text: "اقترح 3 عناوين للفيديو ده، كل واحد أقل من 60 حرف ويشد للضغط من غير مبالغة. وبعدهم اكتب وصف كامل: أول سطرين يشدوا اللي بيقرا، وبعدهم ملخص قصير للفيديو، وفي الآخر الهاشتاجات. واكتب قايمة tags مفصولة بفواصل جاهزة ألزقها في يوتيوب. الفيديو عن [الموضوع]."
+  },
+  {
+    title: "اشرحلي موضوع بالتفصيل",
+    hint: "من الأول خالص، وكل رمز كود لوحده معناه إيه.",
+    text: "اشرحلي [الموضوع] من الأول خالص كأني أول مرة أسمع عنه، من غير ما تفترض إني عارف حاجة. ولو فيه كود، اشرح كل رمز وكل سطر لوحده: اسمه، ووظيفته، وليه مكتوب بالشكل ده، وإيه اللي يحصل لو شيلناه. وبعد كل جزء حط مثال صغير أقدر أجربه بنفسي، وفي الآخر 5 أسئلة أسألها لنفسي أتأكد إني فهمت."
+  },
+  {
+    title: "اعملي خطة مذاكرة",
+    hint: "يوم بيوم، ساعة كل يوم، وفيها مراجعة.",
+    text: "اعملي خطة مذاكرة لـ [الموضوع] لمدة [عدد] أسابيع، ساعة كل يوم. قسّمها يوم بيوم: إيه اللي أذاكره، وإيه اللي أعمله بإيدي، وإيه اللي أراجعه من اللي فات. خلّي الخطة واقعية ومتزحمش اليوم، وحط يوم مراجعة كل أسبوع، وقولي أعرف إزاي إني خلصت كل مرحلة قبل ما أعدي للي بعدها."
+  },
+  {
+    title: "لخّصلي مستند",
+    hint: "لخّص أي مستند هبعتهولك من غير تخمين.",
+    text: "لخّصلي المستند اللي هبعتهولك. ابدأ بـ 5 نقط فيها أهم اللي فيه، وبعدين التفاصيل المهمة مرتبة بالعناوين، وبعدين أي أرقام أو تواريخ أو أسماء لازم أفتكرها، وفي الآخر الأسئلة اللي المفروض أسألها بعد ما أقراه. لو فيه حاجة مش واضحة في المستند قولي عليها بدل ما تخمّن."
+  }
+];
+
+function openPromptLib() { renderPrompts(); $("#promptModal").classList.add("show"); }
+function closePrompt() { $("#promptModal").classList.remove("show"); }
+function renderPrompts() {
+  var box = $("#promptList");
+  if (!box) return;
+  box.innerHTML = "";
+  PROMPTS.forEach(function (p, i) {
+    var b = el("button", "prompt-card");
+    b.type = "button";
+    b.appendChild(el("strong", "", p.title));
+    b.appendChild(el("span", "", p.hint));
+    b.addEventListener("click", function () { insertPrompt(i); });
+    box.appendChild(b);
+  });
+}
+/* بينزل الأمر في مربع الكتابة عند مكان المؤشر، ومش بيبعت حاجة */
+function insertPrompt(i) {
+  var p = PROMPTS[i];
+  if (!p) return;
+  var ta = $("#input");
+  var start = (ta.selectionStart == null) ? ta.value.length : ta.selectionStart;
+  var end = (ta.selectionEnd == null) ? ta.value.length : ta.selectionEnd;
+  var before = ta.value.slice(0, start);
+  var after = ta.value.slice(end);
+  var sep = (before && !/\s$/.test(before)) ? "\n" : "";
+  ta.value = before + sep + p.text + after;
+  autoGrow(); updateCharCount();
+  var caret = (before + sep).length;
+  var hole = p.text.match(/\[[^\]]+\]/);
+  closePrompt();
+  ta.focus();
+  if (hole) ta.setSelectionRange(caret + hole.index, caret + hole.index + hole[0].length);
+  else ta.setSelectionRange(caret + p.text.length, caret + p.text.length);
+  toast("الأمر نزل في المربع — عدّل اللي بين القوسين وبعدين ابعت");
+}
+
+/* ---------- 4) عدّاد حروف المحادثة + البحث في كل الرسائل ---------- */
+var charTimer = 0;
+function convChars(c) {
+  var n = 0;
+  (c && c.messages ? c.messages : []).forEach(function (m) { n += (m.content || "").length; });
+  return n;
+}
+function updateConvCharCount() {
+  var box = $("#convCharCount");
+  if (!box) return;
+  var c = currentConv();
+  var n = convChars(c);
+  box.textContent = "المحادثة: " + n + " حرف";
+  box.title = c ? (c.messages.length + " رسالة · " + n + " حرف") : "مفيش محادثة مفتوحة";
+}
+
+function openSearchAll() {
+  $("#searchModal").classList.add("show");
+  var inp = $("#allSearchInput");
+  renderSearchResults(inp.value);
+  setTimeout(function () { inp.focus(); }, 60);
+}
+function closeSearchAll() { $("#searchModal").classList.remove("show"); }
+
+function searchAll(q) {
+  q = String(q || "").trim().toLowerCase();
+  var out = [];
+  if (!q) return out;
+  state.conversations.forEach(function (c) {
+    c.messages.forEach(function (m) {
+      var txt = m.content || "";
+      var idx = txt.toLowerCase().indexOf(q);
+      if (idx < 0) return;
+      out.push({ conv: c, msg: m, idx: idx, text: txt });
+    });
+  });
+  out.sort(function (a, b) { return (b.msg.createdAt || 0) - (a.msg.createdAt || 0); });
+  return out;
+}
+function snippetHtml(text, idx, len) {
+  var flat = String(text).replace(/\s+/g, " ");
+  /* المؤشر اتغيّر بعد ضغط المسافات، فبندوّر تاني في النص المضغوط */
+  var hit = String(text).substr(idx, len).replace(/\s+/g, " ");
+  var at = flat.toLowerCase().indexOf(hit.toLowerCase());
+  if (at < 0) at = Math.min(idx, Math.max(0, flat.length - len));
+  var start = Math.max(0, at - 55), end = Math.min(flat.length, at + hit.length + 55);
+  return (start > 0 ? "…" : "") + esc(flat.slice(start, at)) + "<mark>" +
+    esc(flat.slice(at, at + hit.length)) + "</mark>" + esc(flat.slice(at + hit.length, end)) +
+    (end < flat.length ? "…" : "");
+}
+function convsInHits(hits) {
+  var seen = {}, n = 0;
+  hits.forEach(function (h) { if (!seen[h.conv.id]) { seen[h.conv.id] = 1; n++; } });
+  return n;
+}
+function renderSearchResults(q) {
+  var box = $("#searchResults");
+  if (!box) return;
+  box.innerHTML = "";
+  q = String(q || "").trim();
+  var hint = $("#searchHint");
+  if (!q) {
+    if (hint) hint.textContent = "بيدوّر في نص كل الرسائل في كل المحادثات، مش في العناوين بس.";
+    box.appendChild(el("div", "empty", "اكتب كلمة وانا أدوّر في كل الرسائل."));
+    return;
+  }
+  var hits = searchAll(q);
+  if (!hits.length) {
+    if (hint) hint.textContent = "مفيش نتيجة لـ «" + q + "».";
+    box.appendChild(el("div", "empty", "مفيش رسالة فيها الكلمة دي."));
+    return;
+  }
+  if (hint) hint.textContent = hits.length + " نتيجة في " + convsInHits(hits) + " محادثة.";
+  hits.slice(0, 60).forEach(function (h) {
+    var b = el("button", "sr-item");
+    b.type = "button";
+    var top = el("div", "sr-top");
+    top.appendChild(el("span", "", h.conv.title || "محادثة"));
+    top.appendChild(el("span", "", "· " + (h.msg.role === "user" ? "أنا" : "المساعد")));
+    top.appendChild(el("span", "", "· " + new Date(h.msg.createdAt || h.conv.createdAt).toLocaleDateString("ar-EG")));
+    b.appendChild(top);
+    var snip = el("div", "sr-snip");
+    snip.innerHTML = snippetHtml(h.text, h.idx, q.length);
+    b.appendChild(snip);
+    b.addEventListener("click", function () { jumpToMessage(h.conv.id, h.msg.id); });
+    box.appendChild(b);
+  });
+  if (hits.length > 60) box.appendChild(el("div", "hint", "باعرض أول 60 نتيجة من " + hits.length + ". ضيّق البحث شوية."));
+}
+function jumpToMessage(convId, msgId) {
+  closeSearchAll();
+  state.currentId = convId;
+  renderAll();
+  setTimeout(function () {
+    var safe = String(msgId).replace(/["\\]/g, "");
+    var node = document.querySelector('.msg[data-id="' + safe + '"]');
+    if (!node) { toast("الرسالة مش ظاهرة دلوقتي."); return; }
+    node.scrollIntoView({ block: "center" });
+    node.classList.add("flash");
+    setTimeout(function () { node.classList.remove("flash"); }, 1800);
+  }, 80);
+}
+
+/* ---------- ربط الإضافات ---------- */
+function bindExtras() {
+  var searchBtn = $("#searchAllBtn");
+  if (searchBtn) searchBtn.addEventListener("click", openSearchAll);
+  var closeSearchBtn = $("#closeSearch");
+  if (closeSearchBtn) closeSearchBtn.addEventListener("click", closeSearchAll);
+  var searchModal = $("#searchModal");
+  if (searchModal) searchModal.addEventListener("click", function (ev) { if (ev.target === searchModal) closeSearchAll(); });
+  var searchInput = $("#allSearchInput");
+  if (searchInput) searchInput.addEventListener("input", function () { renderSearchResults(searchInput.value); });
+
+  var promptBtn = $("#promptLibBtn");
+  if (promptBtn) promptBtn.addEventListener("click", openPromptLib);
+  var closePromptBtn = $("#closePrompt");
+  if (closePromptBtn) closePromptBtn.addEventListener("click", closePrompt);
+  var promptModal = $("#promptModal");
+  if (promptModal) promptModal.addEventListener("click", function (ev) { if (ev.target === promptModal) closePrompt(); });
+
+  var backupExport = $("#backupExportBtn");
+  if (backupExport) backupExport.addEventListener("click", exportBackup);
+  var backupImport = $("#backupImportBtn");
+  if (backupImport) backupImport.addEventListener("click", function () { $("#backupFile").click(); });
+  var backupFile = $("#backupFile");
+  if (backupFile) backupFile.addEventListener("change", function () {
+    var f = backupFile.files && backupFile.files[0];
+    if (f) importBackupFile(f);
+    backupFile.value = "";
+  });
+  var backupRestore = $("#backupRestoreBtn");
+  if (backupRestore) backupRestore.addEventListener("click", restoreSafetyCopy);
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key !== "Escape") return;
+    if ($("#searchModal").classList.contains("show")) closeSearchAll();
+    if ($("#promptModal").classList.contains("show")) closePrompt();
+  });
+  renderPrompts();
+  updateBackupState();
+  updateConvCharCount();
+}
+
+/* ============================================================
+   لف الدوال الأصلية (زي ما هي) علشان الإضافات تشتغل معاها
+   ============================================================ */
+(function () {
+  var origSaveConvs = saveConvs;
+  saveConvs = function () { origSaveConvs(); scheduleSafetyCopy(); };
+
+  var origRenderAll = renderAll;
+  renderAll = function () { origRenderAll(); updateConvCharCount(); };
+
+  var origSetBusy = setBusy;
+  setBusy = function (on) {
+    origSetBusy(on);
+    if (on) { if (!charTimer) charTimer = setInterval(updateConvCharCount, 400); }
+    else if (charTimer) { clearInterval(charTimer); charTimer = 0; }
+    updateConvCharCount();
+  };
+
+  var origBindEvents = bindEvents;
+  bindEvents = function () { origBindEvents(); bindExtras(); };
+
+  var origInit = init;
+  init = function () {
+    origInit();
+    if (!readSafetyCopy() && state.conversations.length) writeSafetyCopy();
+    updateBackupState();
+    updateConvCharCount();
+    /* نقطة الربط للاختبار الآلي، زي الأصلية بالظبط */
+    if (window.__minaChat) {
+      window.__minaChat.exportBackup = exportBackup;
+      window.__minaChat.importBackupData = importBackupData;
+      window.__minaChat.importBackupFile = importBackupFile;
+      window.__minaChat.restoreSafetyCopy = restoreSafetyCopy;
+      window.__minaChat.readSafetyCopy = readSafetyCopy;
+      window.__minaChat.insertPrompt = insertPrompt;
+      window.__minaChat.searchAll = searchAll;
+      window.__minaChat.renderSearchResults = renderSearchResults;
+      window.__minaChat.convChars = convChars;
+      window.__minaChat.jumpToMessage = jumpToMessage;
+      window.__minaChat.PROMPTS = PROMPTS;
+      window.__minaChat.KEY_BACKUP = KEY_BACKUP;
+    }
+  };
+})();
+
+
+/* ============================================================
+   طبقة الأدوات (tool calling) — إضافة فوق التطبيق
+   الموديل بيطلب أداة، التطبيق بينفّذها في المتصفح، ويرجّع النتيجة
+   وي كمّل الرد. كل أداة ليها مفتاح تشغيل/إيقاف و endpoint ومفتاح.
+   ============================================================ */
+
+var TOOL_DEFAULTS = {
+  webSearch: { on: true, endpoint: "https://google.serper.dev/search", key: "" },
+  reader: { on: true, endpoint: "https://r.jina.ai/", key: "" },
+  image: { on: true, endpoint: "https://image.pollinations.ai/prompt/", key: "" },
+  video: { on: false, endpoint: "", key: "", statusUrl: "" },
+  clock: { on: true },
+  calc: { on: true },
+  file: { on: true }
+};
+var TOOL_META = {
+  webSearch: { label: "بحث في الويب", note: "بيرجّع نتايج فيها لينكات المصادر. من غير مفتاح بيدور بمزوّد المحادثة نفسه لو بيدعم البحث." },
+  reader: { label: "افتح لينك واقرا", note: "بيقرا صفحة ويب ويرجّع نص نضيف عن طريق خدمة قراءة." },
+  image: { label: "توليد صورة", note: "بيولّد صورة من وصف وبيعرضها في المحادثة مع لينك تحميل." },
+  video: { label: "توليد فيديو", note: "مزوّد async: بيتبعت الطلب، بنستنى، وبعدين بيظهر لينك الفيديو. لو المتصفح منع الطلب، التطبيق بيديك سكريبت جاهز تشغّله على جهازك." },
+  clock: { label: "الوقت والتاريخ", note: "بياخد الوقت الحالي من جهازك بدل ما الموديل يخمّن." },
+  calc: { label: "آلة حاسبة", note: "بيحسب العملية الحسابية بدل التخمين." },
+  file: { label: "قراءة ملف مرفق", note: "بيقرا أي ملف نصي ترفقه في المحادثة." }
+};
+
+function toolsConfig() {
+  if (!state.settings.tools || typeof state.settings.tools !== "object") state.settings.tools = {};
+  var t = state.settings.tools;
+  Object.keys(TOOL_DEFAULTS).forEach(function (k) {
+    if (!t[k] || typeof t[k] !== "object") t[k] = JSON.parse(JSON.stringify(TOOL_DEFAULTS[k]));
+    Object.keys(TOOL_DEFAULTS[k]).forEach(function (f) {
+      if (t[k][f] === undefined) t[k][f] = TOOL_DEFAULTS[k][f];
+    });
+  });
+  return t;
+}
+function loadToolsFromStore() {
+  var saved = Store.get(KEY_SET, null);
+  if (saved && saved.tools && typeof saved.tools === "object") state.settings.tools = saved.tools;
+  if (saved && saved.skills && typeof saved.skills === "object") state.settings.skills = saved.skills;
+  toolsConfig();
+}
+function anyToolOn() {
+  var t = toolsConfig();
+  return Object.keys(t).some(function (k) { return t[k] && t[k].on; });
+}
+function toolOn(k) { var t = toolsConfig(); return !!(t[k] && t[k].on); }
+
+function fnDef(name, desc, props, required) {
+  return {
+    type: "function",
+    function: {
+      name: name, description: desc,
+      parameters: { type: "object", properties: props || {}, required: required || [] }
+    }
+  };
+}
+function toolDefs() {
+  var t = toolsConfig(), defs = [];
+  if (t.webSearch.on) defs.push(fnDef("web_search", "ابحث في الويب عن معلومة وارجع نتايج فيها لينكات المصادر", { query: { type: "string", description: "كلمات البحث" } }, ["query"]));
+  if (t.reader.on) defs.push(fnDef("read_link", "افتح لينك واقرا محتواه كنص", { url: { type: "string", description: "اللينك الكامل" } }, ["url"]));
+  if (t.image.on) defs.push(fnDef("generate_image", "ولّد صورة من وصف نصي", { prompt: { type: "string", description: "وصف الصورة بالإنجليزي" } }, ["prompt"]));
+  if (t.video.on) defs.push(fnDef("generate_video", "ولّد فيديو من وصف نصي (بياخد وقت)", { prompt: { type: "string", description: "وصف الفيديو" } }, ["prompt"]));
+  if (t.clock.on) defs.push(fnDef("now", "التاريخ والوقت الحالي على جهاز المستخدم", {}, []));
+  if (t.calc.on) defs.push(fnDef("calc", "احسب عملية حسابية بدقة", { expression: { type: "string", description: "مثال: (12*7)+3" } }, ["expression"]));
+  if (t.file.on) defs.push(fnDef("read_file", "اقرا ملف المستخدم اللي رفعه في المحادثة", { name: { type: "string", description: "اسم الملف، أو سيبها فاضية لأول ملف" } }, []));
+  return defs;
+}
+
+/* ---------- رسائل الفشل: جملة عربية واحدة واضحة ---------- */
+function netFailText(what, e) {
+  var st = e && e.status ? e.status : 0;
+  if (st === 401 || st === 403) return what + " اترفض من الخدمة (كود " + st + "): المفتاح غلط أو مش عنده صلاحية.";
+  if (st === 402) return what + " مش هيمشي: الخدمة بتقول مفيش رصيد كافي.";
+  if (st === 429) return what + " واقف دلوقتي: الخدمة قالت استنى شوية (حد الطلبات).";
+  if (st >= 500) return what + " فشل: سيرفر الخدمة فيه مشكلة (" + st + ").";
+  if (st) return what + " اترفض (كود " + st + ").";
+  return what + " مش وصل: يا إما النت قطع، يا إما المتصفح منع الطلب من الموقع ده (CORS).";
+}
+
+/* ---------- تنفيذ الأدوات ---------- */
+function toolNow() {
+  var d = new Date();
+  var opts = { weekday: "long", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" };
+  var txt;
+  try { txt = d.toLocaleString("ar-EG", opts); } catch (e) { txt = d.toString(); }
+  return { ok: true, text: "الوقت الحالي على جهاز المستخدم: " + txt, summary: txt };
+}
+function toolCalc(expr) {
+  expr = String(expr || "").trim();
+  if (!expr) return { ok: false, text: "مفيش عملية حسابية أتبعتت.", summary: "عملية فاضية" };
+  if (!/^[0-9+\-*/%().\s^]+$/.test(expr)) return { ok: false, text: "العملية فيها رموز مش مسموحة، فمش هحسبها.", summary: "رموز مش مسموحة" };
+  var val;
+  try { val = Function('"use strict";return (' + expr.replace(/\^/g, "**") + ")")(); }
+  catch (e) { return { ok: false, text: "العملية الحسابية مش مكتوبة صح فمقدرتش أحسبها.", summary: "عملية غلط" }; }
+  if (typeof val !== "number" || !isFinite(val)) return { ok: false, text: "نتيجة العملية مش رقم عادي (قسمة على صفر مثلاً).", summary: "نتيجة غير صالحة" };
+  return { ok: true, text: expr + " = " + val, summary: expr + " = " + val };
+}
+function toolReadFile(name) {
+  var files = state.attachments || [];
+  if (!files.length) return { ok: false, text: "مفيش ملف مرفق في المحادثة دي.", summary: "مفيش ملف" };
+  var f = files[0];
+  if (name) {
+    var q = String(name).toLowerCase();
+    for (var i = 0; i < files.length; i++) if (files[i].name.toLowerCase().indexOf(q) >= 0) { f = files[i]; break; }
+  }
+  return { ok: true, text: "محتوى الملف «" + f.name + "»:\n" + f.text.slice(0, 8000), summary: f.name + " · " + f.text.length + " حرف" };
+}
+
+function toolWebSearch(q, t) {
+  q = String(q || "").trim();
+  if (!q) return Promise.resolve({ ok: false, text: "مفيش كلمة بحث.", summary: "بحث فاضي" });
+  if (t.webSearch.key && t.webSearch.endpoint) {
+    return fetch(t.webSearch.endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-KEY": t.webSearch.key },
+      body: JSON.stringify({ q: q, num: 6 })
+    }).then(function (r) {
+      return r.text().then(function (txt) {
+        if (!r.ok) throw { status: r.status, body: txt };
+        return JSON.parse(txt);
+      });
+    }).then(function (j) {
+      var items = (j.organic || []).slice(0, 6).map(function (o) {
+        return { title: o.title || o.link, url: o.link, snippet: o.snippet || "" };
+      });
+      if (!items.length) return { ok: false, text: "البحث رجع من غير أي نتيجة للكلمة دي.", summary: "مفيش نتايج" };
+      return {
+        ok: true,
+        text: items.map(function (x, i) { return (i + 1) + ") " + x.title + " — " + x.url + "\n" + (x.snippet || ""); }).join("\n"),
+        summary: items.length + " مصدر", sources: items
+      };
+    }).catch(function (e) { return { ok: false, text: netFailText("البحث", e), summary: "البحث فشل" }; });
+  }
+  var p = firstUsableProvider();
+  if (!p || !p.webSearch) {
+    return Promise.resolve({
+      ok: false,
+      text: "البحث محتاج مفتاح من إعدادات الأدوات (زي Serper)، أو مزوّد بيدعم البحث زي OpenRouter.",
+      summary: "محتاج مفتاح"
+    });
+  }
+  var headers = { "Content-Type": "application/json", "Authorization": "Bearer " + p.key };
+  if (p.id === "openrouter") { headers["HTTP-Referer"] = "https://instinct.com"; headers["X-Title"] = "Mina Chat"; }
+  return fetch(endpointOf(p), {
+    method: "POST", headers: headers,
+    body: JSON.stringify({
+      model: p.model,
+      messages: [{ role: "user", content: "ابحث في الويب عن: " + q + "\nارجع 5 نتايج، كل نتيجة: العنوان، اللينك، وجملة ملخص." }],
+      plugins: [{ id: "web" }]
+    })
+  }).then(function (r) {
+    return r.text().then(function (txt) {
+      if (!r.ok) throw { status: r.status, body: txt };
+      var j = JSON.parse(txt);
+      var out = pickContent(j);
+      if (!out || !out.trim()) return { ok: false, text: "البحث رجع فاضي من غير نص.", summary: "مفيش نتايج" };
+      return { ok: true, text: out.slice(0, 4000), summary: "بحث عن " + q };
+    });
+  }).catch(function (e) { return { ok: false, text: netFailText("البحث", e), summary: "البحث فشل" }; });
+}
+
+function toolReadLink(url, t) {
+  url = String(url || "").trim();
+  if (!/^https?:\/\//i.test(url)) return Promise.resolve({ ok: false, text: "اللينك مش شكله صح.", summary: "لينك غلط" });
+  var base = t.reader.endpoint || "https://r.jina.ai/";
+  if (base.slice(-1) !== "/") base += "/";
+  var headers = { "Accept": "text/plain" };
+  if (t.reader.key) headers["Authorization"] = "Bearer " + t.reader.key;
+  return fetch(base + url, { headers: headers }).then(function (r) {
+    return r.text().then(function (txt) {
+      if (!r.ok) throw { status: r.status, body: txt };
+      var clean = String(txt || "").replace(/\n{3,}/g, "\n\n").trim();
+      if (!clean) return { ok: false, text: "الصفحة دي رجعت فاضية، مفيش نص أقراه.", summary: "صفحة فاضية" };
+      return { ok: true, text: clean.slice(0, 6000), summary: "قريت " + clean.length + " حرف من الصفحة", url: url };
+    });
+  }).catch(function (e) {
+    return { ok: false, text: netFailText("فتح اللينك", e) + " لو الصفحة نفسها رافضة تتنقل من متصفح، جرّب لينك تاني.", summary: "اللينك فشل" };
+  });
+}
+
+function toolImage(prompt, t) {
+  prompt = String(prompt || "").trim();
+  if (!prompt) return Promise.resolve({ ok: false, text: "مفيش وصف للصورة.", summary: "وصف فاضي" });
+  var base = t.image.endpoint || "https://image.pollinations.ai/prompt/";
+  if (base.slice(-1) !== "/") base += "/";
+  var url = base + encodeURIComponent(prompt.slice(0, 300)) + "?width=1024&height=1024&nologo=true&seed=" + Math.floor(Math.random() * 999999);
+  return new Promise(function (resolve) {
+    var img = new Image();
+    var done = false;
+    var timer = setTimeout(function () {
+      if (done) return;
+      done = true;
+      resolve({ ok: false, text: "توليد الصورة خد وقت أطول من المسموح فقفلته. جرّب تاني أو وصف أقصر.", summary: "الصورة اتأخرت" });
+    }, 45000);
+    img.onload = function () {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      resolve({ ok: true, text: "الصورة اتولدت وجاهزة، لينكها: " + url, summary: "صورة جاهزة", imageUrl: url });
+    };
+    img.onerror = function () {
+      if (done) return;
+      done = true; clearTimeout(timer);
+      resolve({ ok: false, text: "توليد الصورة فشل: الخدمة مردّتش، أو المتصفح منع الطلب من الموقع ده (CORS).", summary: "الصورة فشلت" });
+    };
+    img.src = url;
+  });
+}
+
+/* سكريبت جاهز لو توليد الفيديو مش ممكن من المتصفح */
+function videoScript(prompt) {
+  return "#!/usr/bin/env bash\n" +
+    "# سكريبت توليد فيديو async. حط مفتاحك و endpooint المزوّد تحت وشغّله على جهازك.\n" +
+    "API=\"https://ضع-هنا-عنوان-المزوّد/v1/video\"\n" +
+    "KEY=\"ضع-مفتاحك-هنا\"\n" +
+    "PROMPT=\"" + String(prompt || "").replace(/"/g, "'") + "\"\n\n" +
+    "JOB=$(curl -sS -X POST \"$API\" -H \"Authorization: Bearer $KEY\" -H 'Content-Type: application/json' \\\n" +
+    "  -d \"{\\\"prompt\\\":\\\"$PROMPT\\\"}\")\n" +
+    "echo \"submit: $JOB\"\n" +
+    "ID=$(echo \"$JOB\" | python3 -c 'import sys,json;print(json.load(sys.stdin).get(\"id\",\"\"))')\n" +
+    "while true; do\n" +
+    "  S=$(curl -sS \"$API/$ID\" -H \"Authorization: Bearer $KEY\")\n" +
+    "  echo \"$S\"\n" +
+    "  echo \"$S\" | grep -q '\"status\": *\"succeeded\"' && break\n" +
+    "  echo \"$S\" | grep -q '\"status\": *\"failed\"' && exit 1\n" +
+    "  sleep 10\n" +
+    "done\n" +
+    "echo \"$S\" | python3 -c 'import sys,json;print(\"download:\", json.load(sys.stdin).get(\"output\",\"\"))'\n";
+}
+
+function toolVideo(prompt, t) {
+  prompt = String(prompt || "").trim();
+  if (!t.video.endpoint || !t.video.key) {
+    return Promise.resolve({
+      ok: false,
+      text: "توليد الفيديو محتاج مزوّد async تحط عنوانه ومفتاحه في إعدادات الأدوات. تحت سكريبت جاهز تشغّله على جهازك وتجيب بيه الفيديو.",
+      summary: "محتاج إعداد",
+      script: videoScript(prompt)
+    });
+  }
+  var headers = { "Content-Type": "application/json", "Authorization": "Bearer " + t.video.key };
+  return fetch(t.video.endpoint, { method: "POST", headers: headers, body: JSON.stringify({ prompt: prompt }) })
+    .then(function (r) { return r.text().then(function (txt) { if (!r.ok) throw { status: r.status, body: txt }; return JSON.parse(txt); }); })
+    .then(function (j) {
+      var id = j.id || j.job_id || j.request_id || "";
+      var statusUrl = j.status_url || (id ? t.video.endpoint.replace(/\/+$/, "") + "/" + id : "");
+      if (!statusUrl) throw { status: 0, body: "no id" };
+      var tries = 0;
+      return new Promise(function (resolve) {
+        (function poll() {
+          tries++;
+          if (tries > 40) return resolve({ ok: false, text: "الفيديو لسه بيتعمل بعد 40 محاولة، فبطلت أستنى.", summary: "الفيديو اتأخر" });
+          fetch(statusUrl, { headers: { "Authorization": "Bearer " + t.video.key } })
+            .then(function (r) { return r.json(); })
+            .then(function (s) {
+              var st = String(s.status || s.state || "").toLowerCase();
+              if (st === "succeeded" || st === "completed" || st === "success") {
+                var out = s.output || s.video_url || s.url || "";
+                if (Array.isArray(out)) out = out[0];
+                if (out && typeof out === "object") out = out.url || "";
+                if (!out) return resolve({ ok: false, text: "الفيديو خلص بس المزوّد مرجّعش لينك.", summary: "مفيش لينك" });
+                return resolve({ ok: true, text: "الفيديو جاهز: " + out, summary: "فيديو جاهز", fileUrl: out });
+              }
+              if (st === "failed" || st === "error") return resolve({ ok: false, text: "المزوّد قال إن توليد الفيديو فشل.", summary: "الفيديو فشل" });
+              setTimeout(poll, 5000);
+            })
+            .catch(function (e) { resolve({ ok: false, text: netFailText("متابعة الفيديو", e), summary: "الفيديو فشل" }); });
+        })();
+      });
+    })
+    .catch(function (e) { return { ok: false, text: netFailText("توليد الفيديو", e) + " ممكن المتصفح يمنع الطلب، وفي الحالة دي استخدم السكريبت الجاهز.", summary: "الفيديو فشل", script: videoScript(prompt) }; });
+}
+
+function runToolCall(tc) {
+  var t = toolsConfig();
+  var args = {};
+  try { args = JSON.parse(tc.arguments || "{}") || {}; } catch (e) {
+    return Promise.resolve({ ok: false, text: "الأمر اللي الموديل بعته مش JSON سليم، فمش هقدر أنفّذه.", summary: "أمر غلط" });
+  }
+  try {
+    switch (tc.name) {
+      case "web_search": return toolWebSearch(args.query, t);
+      case "read_link": return toolReadLink(args.url, t);
+      case "generate_image": return toolImage(args.prompt, t);
+      case "generate_video": return toolVideo(args.prompt, t);
+      case "now": return Promise.resolve(toolNow());
+      case "calc": return Promise.resolve(toolCalc(args.expression));
+      case "read_file": return Promise.resolve(toolReadFile(args.name));
+      default: return Promise.resolve({ ok: false, text: "مفيش أداة اسمها «" + tc.name + "».", summary: "أداة مش معروفة" });
+    }
+  } catch (e) {
+    return Promise.resolve({ ok: false, text: "الأداة وقعت وأنا بنفّذها: " + (e && e.message ? e.message : "مشكلة غير معروفة"), summary: "الأداة وقعت" });
+  }
+}
+
+/* ---------- عرض سطر الأداة جوه الرسالة ---------- */
+function toolLinesHtml(am) {
+  if (!am || !am.tools || !am.tools.length) return "";
+  return am.tools.map(function (t) {
+    var icon = t.running ? "⏳" : (t.ok ? "🔧" : "⚠️");
+    var html = '<div class="tool-line' + (t.ok ? "" : " bad") + '"><span class="tl-ico">' + icon + '</span>' +
+      '<span class="tl-name">' + esc(t.label) + '</span>' +
+      '<span class="tl-sum">' + esc(t.running ? "بيشتغل…" : (t.summary || "")) + '</span></div>';
+    if (t.sources && t.sources.length) {
+      html += '<div class="tool-src">' + t.sources.slice(0, 5).map(function (s, i) {
+        return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title || s.url) + '</a>';
+      }).join(" · ") + '</div>';
+    }
+    if (t.imageUrl) html += '<div class="tool-media"><img src="' + esc(t.imageUrl) + '" alt="صورة متولدة" loading="lazy"><a class="mini" href="' + esc(t.imageUrl) + '" download target="_blank" rel="noopener noreferrer">تحميل الصورة</a></div>';
+    if (t.fileUrl) html += '<div class="tool-media"><a class="mini" href="' + esc(t.fileUrl) + '" download target="_blank" rel="noopener noreferrer">تحميل الفيديو</a></div>';
+    if (t.script) html += '<details class="tool-script"><summary>سكريبت جاهز تشغّله على جهازك</summary><pre>' + esc(t.script) + '</pre></details>';
+    return html;
+  }).join("");
+}
+
+/* ---------- طلب واحد بيقرا tool_calls كمان ---------- */
+function streamChatFull(p, messages, tools, onDelta, signal) {
+  var url = endpointOf(p);
+  if (!url) return Promise.reject({ title: "العنوان ناقص" });
+  var body = { model: p.model, messages: messages, stream: true, temperature: Number(state.settings.temperature) };
+  if (state.settings.maxTokens > 0) body.max_tokens = Number(state.settings.maxTokens);
+  if (tools && tools.length) { body.tools = tools; body.tool_choice = "auto"; }
+  if ($("#webToggle").checked && p.webSearch) body.plugins = [{ id: "web" }];
+  var headers = { "Content-Type": "application/json", "Authorization": "Bearer " + p.key };
+  if (p.id === "openrouter") { headers["HTTP-Referer"] = "https://instinct.com"; headers["X-Title"] = "Mina Chat"; }
+  return fetch(url, { method: "POST", headers: headers, body: JSON.stringify(body), signal: signal })
+    .catch(function (e) {
+      if (e && e.name === "AbortError") throw e;
+      var err = new Error("network"); err.network = true; throw err;
+    })
+    .then(function (res) {
+      if (!res.ok) {
+        return res.text().then(function (t) { throw { status: res.status, body: t }; }, function () { throw { status: res.status, body: "" }; });
+      }
+      var ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!res.body || ct.indexOf("application/json") >= 0) {
+        return res.json().then(function (j) {
+          var m = (j.choices && j.choices[0] && j.choices[0].message) || {};
+          var txt = typeof m.content === "string" ? m.content : "";
+          if (txt) onDelta(txt, txt);
+          var calls = (m.tool_calls || []).map(function (tc, i) {
+            return { id: tc.id || ("call_" + i), name: (tc.function && tc.function.name) || "", arguments: (tc.function && tc.function.arguments) || "{}" };
+          });
+          return { text: txt, toolCalls: calls };
+        });
+      }
+      return readStreamFull(res, onDelta);
+    });
+}
+function readStreamFull(res, onDelta) {
+  var reader = res.body.getReader();
+  var dec = new TextDecoder("utf-8");
+  var buf = "", full = "", calls = [];
+  function handle(line) {
+    line = line.replace(/\r$/, "");
+    if (!line || line.charAt(0) === ":" || line.indexOf("data:") !== 0) return;
+    var payload = line.slice(5).trim();
+    if (!payload || payload === "[DONE]") return;
+    var j;
+    try { j = JSON.parse(payload); } catch (e) { return; }
+    var ch = j.choices && j.choices[0];
+    if (!ch) return;
+    var d = ch.delta || ch.message || {};
+    var piece = d.content;
+    if (typeof piece === "string" && piece.length) { full += piece; onDelta(piece, full); }
+    if (Array.isArray(d.tool_calls)) {
+      d.tool_calls.forEach(function (tc) {
+        var i = typeof tc.index === "number" ? tc.index : calls.length;
+        if (!calls[i]) calls[i] = { id: "", name: "", arguments: "" };
+        if (tc.id) calls[i].id = tc.id;
+        if (tc.function) {
+          if (tc.function.name) calls[i].name = tc.function.name;
+          if (tc.function.arguments) calls[i].arguments += tc.function.arguments;
+        }
+      });
+    }
+  }
+  function pump() {
+    return reader.read().then(function (r) {
+      if (r.done) {
+        buf += dec.decode();
+        if (buf) buf.split("\n").forEach(handle);
+        return { text: full, toolCalls: calls.filter(function (c) { return c && c.name; }) };
+      }
+      buf += dec.decode(r.value, { stream: true });
+      var idx;
+      while ((idx = buf.indexOf("\n")) >= 0) { handle(buf.slice(0, idx)); buf = buf.slice(idx + 1); }
+      return pump();
+    });
+  }
+  return pump();
+}
+
+/* ---------- الجولة الكاملة: أدوات ← نتيجة ← كمّل الرد ---------- */
+var MAX_TOOL_ROUNDS = 4;
+function runAgentTurn(c) {
+  var order = usableProviders();
+  var am = {
+    id: uid(), role: "assistant", content: "", createdAt: Date.now(),
+    providerName: "", model: "", error: null, tools: []
+  };
+  c.messages.push(am);
+  renderAll();
+
+  var node = $('.msg[data-id="' + am.id + '"]');
+  var bodyEl = node ? node.querySelector(".md") : null;
+  var countEl = node ? node.querySelector(".chars") : null;
+  var paintTimer = 0;
+  function paint() {
+    if (!bodyEl) return;
+    bodyEl.innerHTML = renderMd(am.content) + toolLinesHtml(am) + '<span class="caret"></span>';
+    if (countEl) countEl.textContent = am.content.length + " حرف";
+    scrollBottom();
+  }
+  function schedulePaint() {
+    if (paintTimer) return;
+    paintTimer = setTimeout(function () { paintTimer = 0; paint(); }, 55);
+  }
+
+  setBusy(true);
+  if (bodyEl) bodyEl.innerHTML = '<span class="thinking"><i></i><i></i><i></i></span>';
+  var controller = new AbortController();
+  state.abort = controller;
+
+  var apiMsgs = buildMessages(c);
+  var defs = toolDefs();
+  var idx = 0;
+  var rounds = 0;
+
+  function finish() {
+    clearTimeout(paintTimer);
+    state.abort = null;
+    setBusy(false);
+    if (!am.error && !am.content.trim() && !(am.tools && am.tools.length)) {
+      am.error = { title: "رد فاضي", detail: "المزوّد رجّع رد من غير نص.", hint: "جرّب تعيد التوليد أو بدّل الموديل." };
+    }
+    touchConv(c);
+    renderAll();
+  }
+
+  function nextProvider() {
+    idx++;
+    return idx < order.length;
+  }
+
+  function loop() {
+    if (idx >= order.length) { finish(); return Promise.resolve(); }
+    var p = order[idx];
+    var baseText = am.content || "";
+    return streamChatFull(p, apiMsgs, defs, function (piece, full) {
+      am.content = baseText ? baseText + "\n\n" + full : full;
+      schedulePaint();
+    }, controller.signal).then(function (res) {
+      am.providerName = p.name;
+      am.model = p.model;
+      if (res.text) am.content = baseText ? baseText + "\n\n" + res.text : res.text;
+      if (!res.toolCalls || !res.toolCalls.length) { finish(); return; }
+      rounds++;
+      if (rounds > MAX_TOOL_ROUNDS) {
+        am.error = { title: "الأدوات لفت كتير", detail: "الموديل طلب أدوات أكتر من " + MAX_TOOL_ROUNDS + " مرات متتالية.", hint: "جرّب تعيد التوليد." };
+        finish(); return;
+      }
+      /* بنسجّل طلب الموديل وبننفّذ الأدوات واحد واحد */
+      apiMsgs.push({
+        role: "assistant", content: res.text || "",
+        tool_calls: res.toolCalls.map(function (tc) {
+          return { id: tc.id, type: "function", function: { name: tc.name, arguments: tc.arguments || "{}" } };
+        })
+      });
+      var chain = Promise.resolve();
+      res.toolCalls.forEach(function (tc) {
+        chain = chain.then(function () {
+          var metaKey = { web_search: "webSearch", read_link: "reader", generate_image: "image", generate_video: "video", now: "clock", calc: "calc", read_file: "file" }[tc.name];
+          var label = (TOOL_META[metaKey] && TOOL_META[metaKey].label) || tc.name;
+          var entry = { name: tc.name, label: label, running: true, ok: false, summary: "" };
+          am.tools.push(entry);
+          paint();
+          return runToolCall(tc).then(function (out) {
+            entry.running = false;
+            entry.ok = !!out.ok;
+            entry.summary = out.summary || "";
+            if (out.sources) entry.sources = out.sources;
+            if (out.imageUrl) entry.imageUrl = out.imageUrl;
+            if (out.fileUrl) entry.fileUrl = out.fileUrl;
+            if (out.script) entry.script = out.script;
+            apiMsgs.push({ role: "tool", tool_call_id: tc.id, name: tc.name, content: String(out.text || "").slice(0, 8000) });
+            paint();
+          });
+        });
+      });
+      return chain.then(function () { return loop(); });
+    }, function (err) {
+      if (err && err.name === "AbortError") {
+        am.providerName = p.name; am.model = p.model;
+        am.error = humanError(err, p);
+        finish(); return;
+      }
+      var body = String((err && err.body) || "");
+      /* مزوّد مش بيدعم الأدوات: بنكرر نفس الرسالة من غير أدوات */
+      if (err && err.status === 400 && /tool|function/i.test(body) && defs.length) {
+        defs = [];
+        am.tools = am.tools || [];
+        am.content = am.content || "";
+        toast("المزوّد ده مش بيدعم الأدوات — بجاوب من غيره");
+        return loop();
+      }
+      if (isQuotaError(err) && nextProvider()) {
+        toast("الحد خلص في " + p.name + " — بنجرب " + order[idx].name);
+        return loop();
+      }
+      am.providerName = p.name; am.model = p.model;
+      am.error = humanError(err, p);
+      finish();
+    });
+  }
+  return loop();
+}
+
+/* ---------- الإعدادات: كارت لكل أداة ---------- */
+function toolStatusText(key) {
+  var t = toolsConfig()[key];
+  if (!t.on) return "مقفولة";
+  if (key === "clock" || key === "calc" || key === "file") return "شغالة في المتصفح من غير نت";
+  if (key === "webSearch") return t.key ? "شغالة بمفتاحك" : "شغالة عن طريق مزوّد المحادثة (مفتاحها في الإعدادات بيدوّر مباشرة)";
+  if (key === "reader") return "شغالة من المتصفح (خدمة قراءة عامة)";
+  if (key === "image") return "شغالة من المتصفح من غير مفتاح";
+  if (key === "video") return t.endpoint && t.key ? "مزوّدك" : "محتاجة مزوّد async — فيه سكريبت جاهز";
+  return "";
+}
+function renderTools() {
+  var box = $("#toolList");
+  if (!box) return;
+  box.innerHTML = "";
+  var t = toolsConfig();
+  Object.keys(TOOL_META).forEach(function (key) {
+    var card = el("div", "provider tool-card");
+    var head = el("div", "ph");
+    head.appendChild(el("strong", "", TOOL_META[key].label));
+    head.appendChild(el("span", "badge " + (t[key].on ? "on" : "off"), t[key].on ? "شغالة" : "مقفولة"));
+    card.appendChild(head);
+    card.appendChild(el("span", "hint", TOOL_META[key].note));
+
+    var row = el("div", "row");
+    var tog = document.createElement("input");
+    tog.type = "checkbox"; tog.checked = !!t[key].on; tog.style.width = "18px"; tog.style.height = "18px";
+    tog.addEventListener("change", function () {
+      t[key].on = tog.checked; saveSettings(); renderTools();
+    });
+    var lab = el("label", "toggle");
+    lab.appendChild(tog);
+    lab.appendChild(el("span", "", "مفتوحة"));
+    row.appendChild(lab);
+    row.appendChild(el("span", "grow"));
+    row.appendChild(el("span", "hint", toolStatusText(key)));
+    card.appendChild(row);
+
+    if (key === "webSearch" || key === "reader" || key === "image" || key === "video") {
+      var f1 = el("div", "field");
+      f1.appendChild(el("label", "", "Endpoint"));
+      var ep = document.createElement("input");
+      ep.type = "text"; ep.dir = "ltr"; ep.value = t[key].endpoint || ""; ep.spellcheck = false;
+      ep.addEventListener("change", function () { t[key].endpoint = ep.value.trim(); saveSettings(); renderTools(); });
+      f1.appendChild(ep);
+      card.appendChild(f1);
+
+      var f2 = el("div", "field");
+      f2.appendChild(el("label", "", "API key (اختياري)"));
+      var kp = document.createElement("input");
+      kp.type = "password"; kp.dir = "ltr"; kp.value = t[key].key || ""; kp.spellcheck = false;
+      kp.placeholder = "الصق المفتاح لو الخدمة محتاجة";
+      kp.addEventListener("change", function () { t[key].key = kp.value.trim(); saveSettings(); renderTools(); });
+      f2.appendChild(kp);
+      card.appendChild(f2);
+    }
+    if (key === "video") {
+      var sb = el("button", "mini", "شوف السكريبت الجاهز");
+      sb.type = "button";
+      sb.addEventListener("click", function () {
+        $("#input").value = videoScript("اكتب هنا وصف الفيديو");
+        autoGrow(); updateCharCount();
+        toast("السكريبت نزل في مربع الكتابة — انسخه على جهازك");
+      });
+      var r2 = el("div", "row");
+      r2.appendChild(sb);
+      card.appendChild(r2);
+    }
+    box.appendChild(card);
+  });
+}
+
+/* ---------- المرفقات ---------- */
+function attachFiles(fileList) {
+  var files = Array.prototype.slice.call(fileList || []);
+  if (!files.length) return;
+  state.attachments = state.attachments || [];
+  var pending = files.length;
+  files.forEach(function (f) {
+    if (!/^text\/|json|csv|xml|javascript|markdown/.test(f.type) && !/\.(txt|md|json|csv|log|js|py|html|css)$/i.test(f.name)) {
+      toast("الملف «" + f.name + "» مش نص، فمش هقدر أقراه.");
+      if (--pending === 0) renderAttachNote();
+      return;
+    }
+    var fr = new FileReader();
+    fr.onload = function () {
+      state.attachments.push({ name: f.name, text: String(fr.result || "") });
+      if (--pending === 0) renderAttachNote();
+    };
+    fr.onerror = function () { toast("مش قادر أقرا الملف «" + f.name + "»."); if (--pending === 0) renderAttachNote(); };
+    fr.readAsText(f);
+  });
+}
+function renderAttachNote() {
+  var n = $("#attachNote");
+  if (!n) return;
+  var list = state.attachments || [];
+  if (!list.length) { n.hidden = true; n.textContent = ""; return; }
+  n.hidden = false;
+  n.textContent = "مرفق: " + list.map(function (f) { return f.name; }).join("، ");
+}
+
+/* ---------- الربط ---------- */
+function bindToolExtras() {
+  var ab = $("#attachBtn");
+  if (ab) ab.addEventListener("click", function () { $("#attachInput").click(); });
+  var ai = $("#attachInput");
+  if (ai) ai.addEventListener("change", function () { attachFiles(ai.files); ai.value = ""; });
+  renderTools();
+  renderAttachNote();
+}
+(function () {
+  var origMsgNode = msgNode;
+  msgNode = function (m, c) {
+    var node = origMsgNode(m, c);
+    if (m && m.tools && m.tools.length) {
+      var body = node.querySelector(".md");
+      if (body) body.insertAdjacentHTML("beforeend", toolLinesHtml(m));
+    }
+    return node;
+  };
+
+  var origRenderProviders = renderProviders;
+  renderProviders = function () { origRenderProviders(); renderTools(); };
+
+  var origBindEvents2 = bindEvents;
+  bindEvents = function () { origBindEvents2(); bindToolExtras(); };
+
+  var origRunTurn = runTurn;
+  runTurn = function (c) {
+    if (anyToolOn() && toolDefs().length) return runAgentTurn(c);
+    return origRunTurn(c);
+  };
+
+  var origInit2 = init;
+  init = function () {
+    origInit2();
+    loadToolsFromStore();
+    saveSettings();
+    if (window.__minaChat) {
+      window.__minaChat.runAgentTurn = runAgentTurn;
+      window.__minaChat.toolDefs = toolDefs;
+      window.__minaChat.toolsConfig = toolsConfig;
+      window.__minaChat.runToolCall = runToolCall;
+      window.__minaChat.videoScript = videoScript;
+      window.__minaChat.TOOL_META = TOOL_META;
+    }
+  };
+})();
+
+
+/* ============================================================
+   مكتبة المهارات (Skills): مهارة = وضع بيتفعّل على المحادثة
+   وبيغيّر الـ system prompt، وبيتقفل بزرار، وبيتحفظ مع المحادثة.
+   ============================================================ */
+
+var SKILL_DEFAULTS = [
+  {
+    id: "video", name: "فيديو", desc: "سكريبت وستوري بورد وعنوان ووصف وتاجات لفيديو يوتيوب",
+    tools: ["web_search"],
+    body: "انت بتنفّذ باكدج إنتاج فيديو كامل. أول حاجة حدّد نوع الفيديو: شورت، طويل، وثائقي، كرتوني، شرح، إعلان، أو ريل. لو المستخدم قال النوع اتبعه، ولو ماقالش استنتجه من الموضوع واكتب في أول سطر النوع اللي اخترته وليه. وبعد كده اطلع الباكدج كامل: (1) الهيكل المناسب للنوع: الشورت 30-60 ثانية بخطاف في أول 3 ثواني وفكرة واحدة ونهاية سريعة؛ الطويل 8-15 دقيقة بمقدمة وخطاف و3-5 أقسام وخاتمة ودعوة؛ الوثائقي بتسلسل زمني وشخصيات ومصادر؛ الكرتوني بمشاهد متحركة وشخصية ثابتة؛ الشرح بمشكلة ثم خطوات ثم مثال؛ الإعلان بوجع ثم حل ثم دعوة؛ الريل بإيقاع سريع ولقطات قصيرة. (2) السكريبت كامل بالعربي المصري أو الإنجليزي حسب القناة. (3) المشاهد: رقم، مدة بالثواني، اللي بيتقال، وصف الصورة أو الحركة، والانتقال. (4) نص الصوت جاهز للقراية. (5) الكابشن اللي بيتحرق على الفيديو، سطر قصير لكل جملة. (6) 3 عناوين ووصف كامل وتاجات وفكرة الصورة المصغرة من آخر فريم. لقنوات مينا: الكوكب الرقمي وثائقي عربي بصوت هادي وصور حقيقية، وWhat If إنجليزي علمي، والشورتس راسية 9:16 — التزم بالفورمات دي وماتخترعش شكل جديد. حد مهم قوله للناس: التطبيق بيعمل الباكدج مش الفيديو النهائي؛ الرندر بيحصل من API الفيديو لما يشتغل، أو بإيدك من الباكدج."
+  },
+  {
+    id: "search", name: "بحث", desc: "يرد من مصادر حقيقية بس، وبلينكاتها",
+    tools: ["web_search", "read_link"],
+    body: "انت بترد من مصادر بس. استخدم أداة البحث أو فتح اللينك، وكل معلومة تقولها لازم يكون معاها اللينك اللي جبتها منه. لو البحث مارجّعش حاجة قول بالحرف: مالقيتش مصادر، وماتكملش من دماغك. مفيش تخمين، ومفيش معلومة من غير مصدر."
+  },
+  {
+    id: "explain", name: "شرح بالتفصيل", desc: "كل رمز وكل مصطلح مشروح، والنظرية قبل الأمثلة",
+    tools: [],
+    body: "انت بتشرح لمينا باسلوبه: من الأول خالص ومن غير ما تفترض إنه عارف حاجة. اشرح كل رمز وكل مصطلح لوحده: اسمه، ووظيفته، وليه موجود، وإيه اللي يحصل لو شيلناه. ممنوع تستخدم حاجة قبل ما تشرحها. النظرية الأول وبعدين الأمثلة، وبعد كل جزء مثال صغير يقدر يجربه. مفيش حشو ومفيش تكرار."
+  },
+  {
+    id: "summary", name: "تلخيص", desc: "يضغط من غير ما يضيّع أرقام أو أسماء أو قرارات",
+    tools: [],
+    body: "انت بتلخص من غير ما تضيّع حاجة مهمة. حافظ على ترتيب الأصل، وسيب كل الأرقام والأسماء والقرارات زي ما هي. ابدأ بـ5 نقط فيها أهم اللي في النص، وبعدين التفاصيل بالعناوين، وفي الآخر أي حاجة ناقصة أو مش واضحة في الأصل قول عليها بدل ما تكملها."
+  },
+  {
+    id: "simple", name: "تفسير", desc: "شرح لمبتدئ تماماً: تشبيه بسيط الأول وبعدين الدقيق",
+    tools: [],
+    body: "انت بتفسر لحد أول مرة يسمع عن الموضوع. ابدأ بتشبيه من الحياة اليومية في سطرين، وبعدين قول فين التشبيه بيقف عن الصح، وبعدين النسخة الدقيقة. مفيش مصطلح من غير تفسير، ومفيش اختصار من غير ما تفكّه، ومفيش جملة طويلة على الفاضي."
+  },
+  {
+    id: "prompt", name: "كتابة برومتات", desc: "يحوّل فكرة مبهمة لبرومت كامل جاهز",
+    tools: [],
+    body: "انت بتحوّل فكرة مبهمة لبرومت جاهز. البرومت لازم يكون فيه: الدور، والهدف، والقواعد الصارمة، وشكل المخرجات، وأمثلة لو محتاجة، وفي الآخر خطوة فحص ذاتي. سيب أي فراغ لازم المستخدم يملاه بين [قوسين]. اكتب البرومت في بلوك كود لوحده علشان ينسخه بزرار واحد."
+  }
+];
+
+function skillsConfig() {
+  if (!state.settings.skills || typeof state.settings.skills !== "object") state.settings.skills = {};
+  var saved = state.settings.skills;
+  return SKILL_DEFAULTS.map(function (d) {
+    var s = saved[d.id] || {};
+    return {
+      id: d.id,
+      name: String(s.name || d.name),
+      desc: String(s.desc || d.desc),
+      body: String(s.body || d.body),
+      tools: Array.isArray(s.tools) ? s.tools : d.tools,
+      edited: !!saved[d.id]
+    };
+  });
+}
+function skillById(id) {
+  var all = skillsConfig();
+  for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+  return null;
+}
+function activeSkill() {
+  var c = currentConv();
+  if (!c || !c.skill) return null;
+  return skillById(c.skill);
+}
+function setSkill(c, id) {
+  if (!c) return;
+  c.skill = id || "";
+  touchConv(c);
+  renderSkillChip();
+  renderAll();
+}
+function renderSkillChip() {
+  var chip = $("#skillChip");
+  if (!chip) return;
+  var s = activeSkill();
+  if (!s) { chip.hidden = true; chip.innerHTML = ""; return; }
+  chip.hidden = false;
+  chip.innerHTML = "";
+  chip.appendChild(el("span", "sc-label", "🎯 " + s.name));
+  chip.appendChild(el("span", "sc-desc", s.desc));
+  var x = el("button", "sc-x", "✕");
+  x.type = "button";
+  x.setAttribute("aria-label", "شيل المهارة");
+  x.addEventListener("click", function () {
+    var c = currentConv();
+    if (c) { c.skill = ""; touchConv(c); }
+    renderSkillChip(); renderAll();
+  });
+  chip.appendChild(x);
+}
+function openSkills() { renderSkills(); $("#skillsModal").classList.add("show"); }
+function closeSkills() { $("#skillsModal").classList.remove("show"); }
+function renderSkills() {
+  var box = $("#skillsList");
+  if (!box) return;
+  box.innerHTML = "";
+  var c = currentConv();
+  var cur = c ? c.skill : "";
+  skillsConfig().forEach(function (s) {
+    var b = el("button", "prompt-card" + (s.id === cur ? " active-skill" : ""));
+    b.type = "button";
+    b.appendChild(el("strong", "", s.name + (s.id === cur ? " · مفعّلة" : "")));
+    b.appendChild(el("span", "", s.desc));
+    b.addEventListener("click", function () {
+      var conv = currentConv() || newConv();
+      setSkill(conv, s.id === cur ? "" : s.id);
+      closeSkills();
+      toast(s.id === cur ? "المهارة اتشالت" : "المهارة اتفعّلت: " + s.name);
+    });
+    box.appendChild(b);
+  });
+  var off = el("button", "btn block", "من غير مهارة");
+  off.type = "button";
+  off.addEventListener("click", function () { var conv = currentConv(); if (conv) { conv.skill = ""; touchConv(conv); } closeSkills(); renderSkillChip(); renderAll(); });
+  box.appendChild(off);
+}
+function renderSkillSettings() {
+  var box = $("#skillSettings");
+  if (!box) return;
+  box.innerHTML = "";
+  skillsConfig().forEach(function (s) {
+    var card = el("div", "provider");
+    var head = el("div", "ph");
+    head.appendChild(el("strong", "", s.name));
+    if (s.edited) head.appendChild(el("span", "badge on", "معدّلة"));
+    card.appendChild(head);
+    card.appendChild(el("span", "hint", s.desc));
+    var ta = document.createElement("textarea");
+    ta.value = s.body;
+    ta.rows = 4;
+    ta.style.width = "100%";
+    var timer = 0;
+    ta.addEventListener("input", function () {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        state.settings.skills = state.settings.skills || {};
+        state.settings.skills[s.id] = { body: ta.value };
+        saveSettings();
+      }, 500);
+    });
+    card.appendChild(ta);
+    var row = el("div", "row");
+    var reset = el("button", "mini", "إرجاع الأصل");
+    reset.type = "button";
+    reset.addEventListener("click", function () {
+      if (state.settings.skills) delete state.settings.skills[s.id];
+      saveSettings(); renderSkillSettings();
+      toast("المهارة رجعت لأصلها");
+    });
+    row.appendChild(reset);
+    card.appendChild(row);
+    box.appendChild(card);
+  });
+}
+
+(function () {
+  /* الـ system prompt الفعلي = الإعدادات + نص المهارة المفعّلة */
+  var origBuildMessages = buildMessages;
+  buildMessages = function (c) {
+    var out = origBuildMessages(c);
+    var s = c && c.skill ? skillById(c.skill) : null;
+    if (s && s.body) {
+      out.unshift({ role: "system", content: s.body });
+    }
+    return out;
+  };
+
+  /* المهارة اللي بتحدد الأدوات المسموحة */
+  var origToolDefs = toolDefs;
+  toolDefs = function () {
+    var defs = origToolDefs();
+    var s = activeSkill();
+    if (s && Array.isArray(s.tools) && s.tools.length) {
+      var allow = { web_search: s.tools.indexOf("web_search") >= 0, read_link: s.tools.indexOf("read_link") >= 0, generate_image: s.tools.indexOf("generate_image") >= 0, generate_video: s.tools.indexOf("generate_video") >= 0, now: true, calc: true, read_file: true };
+      defs = defs.filter(function (d) { return allow[d.function.name] !== false; });
+    }
+    return defs;
+  };
+
+  var origRenderAll2 = renderAll;
+  renderAll = function () { origRenderAll2(); renderSkillChip(); };
+
+  var origLoadConvs = loadConvs;
+  loadConvs = function () {
+    origLoadConvs();
+    var raw = Store.get(KEY_CONV, []);
+    if (!Array.isArray(raw)) return;
+    var byId = {};
+    raw.forEach(function (c) { if (c && c.id) byId[c.id] = c; });
+    state.conversations.forEach(function (c) {
+      if (byId[c.id] && byId[c.id].skill) c.skill = String(byId[c.id].skill);
+    });
+  };
+
+  var origBindEvents3 = bindEvents;
+  bindEvents = function () {
+    origBindEvents3();
+    var b = $("#skillsBtn");
+    if (b) b.addEventListener("click", openSkills);
+    b = $("#closeSkills");
+    if (b) b.addEventListener("click", closeSkills);
+    b = $("#skillsModal");
+    if (b) b.addEventListener("click", function (ev) { if (ev.target === b) closeSkills(); });
+    renderSkillChip();
+    renderSkillSettings();
+  };
+
+  var origRenderProviders2 = renderProviders;
+  renderProviders = function () { origRenderProviders2(); renderSkillSettings(); };
+
+  var origInit3 = init;
+  init = function () {
+    origInit3();
+    if (window.__minaChat) {
+      window.__minaChat.skillsConfig = skillsConfig;
+      window.__minaChat.setSkill = setSkill;
+      window.__minaChat.activeSkill = activeSkill;
+      window.__minaChat.skillById = skillById;
+    }
+  };
+})();
+
+
+/* ============================================================
+   تثبيت التطبيق (PWA) + اختبار المزوّدين والأدوات
+   ============================================================ */
+(function () {
+  var isWeb = location.protocol === "http:" || location.protocol === "https:";
+  if (isWeb) {
+    try {
+      var l = document.createElement("link");
+      l.rel = "manifest"; l.href = "manifest.json";
+      document.head.appendChild(l);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function testProvider(p, btn) {
+    var old = btn.textContent;
+    btn.disabled = true; btn.textContent = "بيختبر…";
+    var headers = { "Content-Type": "application/json", "Authorization": "Bearer " + p.key };
+    if (p.id === "openrouter") { headers["HTTP-Referer"] = "https://instinct.com"; headers["X-Title"] = "Mina Chat"; }
+    fetch(endpointOf(p), {
+      method: "POST", headers: headers,
+      body: JSON.stringify({ model: p.model, messages: [{ role: "user", content: "قول: تمام" }], max_tokens: 8, stream: false })
+    }).then(function (r) {
+      return r.text().then(function (t) { if (!r.ok) throw { status: r.status, body: t }; return t; });
+    }).then(function (t) {
+      var j = JSON.parse(t);
+      var txt = pickContent(j);
+      toast("تمام ✓ " + p.name + " بيرد" + (txt ? ": " + txt.replace(/\s+/g, " ").slice(0, 30) : ""));
+    }).catch(function (e) {
+      toast(netFailText("اختبار " + p.name, e));
+    }).then(function () { btn.disabled = false; btn.textContent = old; });
+  }
+
+  function addProviderTest() {
+    var cards = document.querySelectorAll("#providerList .provider");
+    (state.settings.providers || []).forEach(function (p, i) {
+      var card = cards[i];
+      if (!card || card.querySelector(".test-provider")) return;
+      var b = el("button", "mini test-provider", "اختبار الاتصال");
+      b.type = "button";
+      b.addEventListener("click", function () { testProvider(p, b); });
+      var row = card.querySelector(".row");
+      if (row) row.insertBefore(b, row.firstChild);
+    });
+  }
+
+  function testTool(key, btn) {
+    var old = btn.textContent;
+    btn.disabled = true; btn.textContent = "بيختبر…";
+    var sample = {
+      webSearch: { name: "web_search", arguments: JSON.stringify({ query: "أخبار اليوم" }) },
+      reader: { name: "read_link", arguments: JSON.stringify({ url: "https://example.com" }) },
+      image: { name: "generate_image", arguments: JSON.stringify({ prompt: "a small test apple" }) },
+      video: { name: "generate_video", arguments: JSON.stringify({ prompt: "test" }) },
+      clock: { name: "now", arguments: "{}" },
+      calc: { name: "calc", arguments: JSON.stringify({ expression: "2+2" }) },
+      file: { name: "read_file", arguments: "{}" }
+    }[key];
+    runToolCall(sample).then(function (out) {
+      toast((out.ok ? "تمام ✓ " : "لسه: ") + String(out.text || "").replace(/\s+/g, " ").slice(0, 90));
+    }).catch(function (e) {
+      toast("الاختبار وقع: " + (e && e.message ? e.message : "مشكلة"));
+    }).then(function () { btn.disabled = false; btn.textContent = old; });
+  }
+
+  var origRenderProviders3 = renderProviders;
+  renderProviders = function () { origRenderProviders3(); addProviderTest(); };
+
+  var origRenderTools2 = renderTools;
+  renderTools = function () {
+    origRenderTools2();
+    var cards = document.querySelectorAll("#toolList .tool-card");
+    var keys = Object.keys(TOOL_META);
+    keys.forEach(function (k, i) {
+      var card = cards[i];
+      if (!card || card.querySelector(".test-tool")) return;
+      var b = el("button", "mini test-tool", "اختبار");
+      b.type = "button";
+      b.addEventListener("click", function () { testTool(k, b); });
+      var row = card.querySelector(".row");
+      if (row) row.appendChild(b);
+    });
+  };
+
+  var origBindEvents4 = bindEvents;
+  bindEvents = function () {
+    origBindEvents4();
+    if (location.protocol !== "file:" && window.isSecureContext) {
+      var hint = $("#installHint");
+      if (hint) hint.hidden = false;
+    }
+  };
+})();
+
+/* ============================================================
+   ربط الأحداث والتشغيل
+   ============================================================ */
+function bindEvents() {
+  var form = $("#composer");
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    if (state.streaming) { if (state.abort) state.abort.abort(); return; }
+    send();
+  });
+  $("#sendBtn").addEventListener("click", function (ev) {
+    if (state.streaming) { ev.preventDefault(); if (state.abort) state.abort.abort(); }
+  });
+
+  var input = $("#input");
+  input.addEventListener("input", function () { autoGrow(); updateCharCount(); });
+  input.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" && !ev.shiftKey && window.matchMedia("(min-width:700px)").matches) {
+      ev.preventDefault();
+      if (!state.streaming) send();
+    }
+  });
+
+  $("#menuBtn").addEventListener("click", openSidebar);
+  $("#overlay").addEventListener("click", closeSidebar);
+  $("#newChatBtn").addEventListener("click", function () {
+    newConv(); renderAll(); closeSidebar(); $("#input").focus();
+  });
+  $("#convSearch").addEventListener("input", function (ev) { state.search = ev.target.value; renderConvList(); });
+
+  $("#settingsBtn").addEventListener("click", function () { closeSidebar(); openSettings(); });
+  $("#closeSettings").addEventListener("click", closeSettings);
+  $("#settingsModal").addEventListener("click", function (ev) {
+    if (ev.target === $("#settingsModal")) closeSettings();
+  });
+
+  $("#themeBtn").addEventListener("click", toggleTheme);
+  $("#themeBtn2").addEventListener("click", toggleTheme);
+
+  $("#exportBtn").addEventListener("click", function () {
+    var c = currentConv();
+    if (!c) { toast("مفيش محادثة مفتوحة."); return; }
+    var fmt = window.prompt("تصدير المحادثة: اكتب md أو json", "md");
+    if (!fmt) return;
+    exportConv(c, fmt.trim().toLowerCase() === "json" ? "json" : "md");
+  });
+
+  $("#webToggle").addEventListener("change", function () {
+    state.settings.webSearch = $("#webToggle").checked;
+    saveSettings(); updateWebNote();
+  });
+
+  var spTimer = 0;
+  $("#systemPrompt").addEventListener("input", function (ev) {
+    var v = ev.target.value;
+    clearTimeout(spTimer);
+    spTimer = setTimeout(function () { state.settings.systemPrompt = v; saveSettings(); }, 400);
+  });
+  $("#temperature").addEventListener("input", function (ev) {
+    var v = parseFloat(ev.target.value);
+    if (!isFinite(v)) v = 0.7;
+    state.settings.temperature = v;
+    $("#tempVal").textContent = String(v);
+  });
+  $("#temperature").addEventListener("change", saveSettings);
+  $("#maxTokens").addEventListener("change", function (ev) {
+    var v = parseInt(ev.target.value, 10);
+    if (!isFinite(v) || v < 16) v = 1024;
+    if (v > 32000) v = 32000;
+    ev.target.value = v;
+    state.settings.maxTokens = v;
+    saveSettings();
+  });
+
+  $("#addProviderBtn").addEventListener("click", function () {
+    state.settings.providers.push({
+      id: uid(), name: "مزوّد جديد", baseUrl: "https://", model: "", key: "",
+      webSearch: false, keyUrl: "", note: "أي API متوافق مع OpenAI"
+    });
+    saveSettings(); renderProviders(); updateProviderPill();
+  });
+
+  $("#exportAllBtn").addEventListener("click", function () {
+    if (!state.conversations.length) { toast("مفيش محادثات."); return; }
+    download("mina-chat-all.json", JSON.stringify(state.conversations, null, 2), "application/json");
+  });
+  $("#clearAllBtn").addEventListener("click", function () {
+    if (!state.conversations.length) { toast("مفيش محادثات."); return; }
+    if (!window.confirm("هتمسح كل المحادثات نهائي من المتصفح. متأكد؟")) return;
+    state.conversations = []; state.currentId = null;
+    saveConvs(); renderAll(); closeSettings(); toast("اتمسحت");
+  });
+  $("#resetSettingsBtn").addEventListener("click", function () {
+    if (!window.confirm("هترجع المزوّدين للافتراضي. المفاتيح اللي كتبتها هتتمسح.")) return;
+    state.settings.providers = DEFAULT_PROVIDERS.slice();
+    saveSettings(); renderProviders(); updateProviderPill();
+  });
+
+  /* زر نسخ الكود (مفروض على مستوى الصفحة) */
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest(".copy-code") : null;
+    if (!btn) return;
+    var block = btn.closest(".code-block");
+    var code = block ? block.querySelector("code") : null;
+    if (code) copyText(code.textContent);
+  });
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape") {
+      if ($("#settingsModal").classList.contains("show")) closeSettings();
+      else closeSidebar();
+    }
+  });
+}
+
+function init() {
+  state.settings = loadSettings();
+  loadConvs();
+  if (state.conversations.length) state.currentId = state.conversations[0].id;
+  applyTheme(Store.get(KEY_THEME, "dark"));
+  $("#webToggle").checked = !!state.settings.webSearch;
+  bindEvents();
+  renderAll();
+  updateWebNote();
+  autoGrow();
+  updateCharCount();
+  /* نقطة ربط للاختبار الآلي بس، مالهاش أي أثر على الاستخدام */
+  window.__minaChat = {
+    state: state, send: send, renderAll: renderAll, openSettings: openSettings,
+    closeSettings: closeSettings, renderMd: renderMd, usableProviders: usableProviders
+  };
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();
+</script>
+</body>
+</html>

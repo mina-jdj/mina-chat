@@ -286,6 +286,20 @@ html[dir="ltr"] .sidebar.open{transform:translateX(0)}
 .skill-chip .sc-x{border:1px solid var(--line);border-radius:50%;width:20px;height:20px;display:grid;place-items:center;font-size:11px;color:var(--tx2)}
 .skill-chip .sc-x:hover{color:var(--danger);border-color:var(--danger)}
 .prompt-card.active-skill{border-color:var(--accent);background:var(--bg3)}
+/* ---------- زر المهارة/الأدوات + سطر التعريف ---------- */
+.skill-main{
+  align-self:flex-end;height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--accent);
+  color:var(--accent);font-weight:700;font-size:13.5px;background:rgba(91,140,255,.08);flex:0 0 auto;
+}
+.skill-main:hover{background:rgba(91,140,255,.18)}
+.skill-main.tools-main{border-color:var(--line);color:var(--tx2);background:transparent}
+.skill-main.tools-main:hover{color:var(--tx);border-color:var(--accent)}
+.discover{
+  display:flex;align-items:flex-start;gap:8px;background:var(--bg3);border:1px solid var(--accent);
+  border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:12.5px;line-height:1.6;color:var(--tx);
+}
+.discover .disc-x{margin-inline-start:auto;color:var(--tx2);font-size:12px;padding:2px 4px}
+.discover .disc-x:hover{color:var(--danger)}
 </style>
 </head>
 <body>
@@ -333,8 +347,14 @@ html[dir="ltr"] .sidebar.open{transform:translateX(0)}
     <div class="msgs" id="msgs" aria-live="polite"></div>
 
     <div class="composer-wrap">
+      <div class="discover" id="discoverHint" hidden>
+        <span>فيه <b>مهارة</b> بتغيّر طريقة الرد (فيديو، بحث، شرح، تلخيص…) وفيه <b>أدوات</b> زي البحث وتوليد الصور. الزرارين جنب مربع الكتابة.</span>
+        <button class="disc-x" id="discoverClose" type="button" aria-label="إخفاء">✕</button>
+      </div>
       <div class="skill-chip" id="skillChip" hidden></div>
       <form class="composer" id="composer">
+        <button class="skill-main" id="skillsBtn" type="button" title="اختار مهارة للمحادثة">مهارة</button>
+        <button class="skill-main tools-main" id="toolsBtn" type="button" title="الأدوات">أدوات</button>
         <textarea id="input" rows="1" placeholder="اكتب رسالتك هنا…" aria-label="رسالتك"></textarea>
         <button class="send" id="sendBtn" type="submit" aria-label="إرسال">
           <svg viewBox="0 0 24 24"><path d="m4 12 16-8-6 8 6 8z"/></svg>
@@ -345,7 +365,6 @@ html[dir="ltr"] .sidebar.open{transform:translateX(0)}
           <input type="checkbox" id="webToggle"> بحث في الويب
         </label>
         <span id="webNote" class="warnline" hidden>المزوّد الحالي مش بيدعم البحث</span>
-        <button class="mini" id="skillsBtn" type="button" title="مهارة للمحادثة">🎯 مهارة</button>
         <button class="mini" id="attachBtn" type="button" title="ارفق ملف نصي">📎 ملف</button>
         <input type="file" id="attachInput" multiple hidden>
         <span id="attachNote" class="hint" hidden></span>
@@ -1833,8 +1852,31 @@ function toolsConfig() {
 function loadToolsFromStore() {
   var saved = Store.get(KEY_SET, null);
   if (saved && saved.tools && typeof saved.tools === "object") state.settings.tools = saved.tools;
+  /* loadSettings الأصلي مش بينقل علم الأدوات، فبنقراه من التخزين */
+  if (saved && Array.isArray(saved.providers)) {
+    state.settings.providers.forEach(function (p, i) {
+      var raw = saved.providers[i];
+      if (raw && typeof raw.noTools === "boolean") p.noTools = raw.noTools;
+    });
+  }
   if (saved && saved.skills && typeof saved.skills === "object") state.settings.skills = saved.skills;
   toolsConfig();
+}
+var KEY_HINT = "mina.chat.discover.v1";
+var TOOLS_CAPABLE = /openrouter|groq|gemini|deepseek|openai|mistral|together/i;
+function providerSupportsTools(p) {
+  if (!p) return false;
+  if (p.noTools === true) return false;
+  if (p.noTools === false) return true;
+  return TOOLS_CAPABLE.test(String(p.id || "")) || TOOLS_CAPABLE.test(String(p.baseUrl || ""));
+}
+function emptyAnswerError(p) {
+  var name = p ? p.name : "المزوّد";
+  return {
+    title: "مفيش رد من " + name,
+    detail: "المزوّد رجّع رد فاضي من غير أي كلام.",
+    hint: "دوس جرّب تاني. لو كل مرة كده، غيّر الموديل أو المزوّد من الإعدادات."
+  };
 }
 function anyToolOn() {
   var t = toolsConfig();
@@ -2131,8 +2173,11 @@ function streamChatFull(p, messages, tools, onDelta, signal) {
       var ct = (res.headers.get("content-type") || "").toLowerCase();
       if (!res.body || ct.indexOf("application/json") >= 0) {
         return res.json().then(function (j) {
-          var m = (j.choices && j.choices[0] && j.choices[0].message) || {};
-          var txt = typeof m.content === "string" ? m.content : "";
+          var ch0 = (j.choices && j.choices[0]) || {};
+          var m = ch0.message || {};
+          var txt = typeof m.content === "string" ? m.content : (typeof ch0.text === "string" ? ch0.text : "");
+          if (!txt && Array.isArray(m.content)) txt = m.content.map(function (x) { return (x && x.text) || ""; }).join("");
+          if (!txt && j.error) return Promise.reject({ status: /rate|limit|quota/i.test(String(j.error.message || "")) ? 429 : 500, body: String(j.error.message || "error") });
           if (txt) onDelta(txt, txt);
           var calls = (m.tool_calls || []).map(function (tc, i) {
             return { id: tc.id || ("call_" + i), name: (tc.function && tc.function.name) || "", arguments: (tc.function && tc.function.arguments) || "{}" };
@@ -2146,37 +2191,61 @@ function streamChatFull(p, messages, tools, onDelta, signal) {
 function readStreamFull(res, onDelta) {
   var reader = res.body.getReader();
   var dec = new TextDecoder("utf-8");
-  var buf = "", full = "", calls = [];
+  var buf = "", full = "", calls = [], streamError = null;
+
+  /* بعض المزوّدين بيبعتوا النص في مكان تاني: delta.text، أو message جوه الفريم، أو choices[0].text */
+  function pieceOf(obj) {
+    if (!obj || typeof obj !== "object") return "";
+    var c = obj.content;
+    if (typeof c === "string") return c;
+    if (Array.isArray(c)) return c.map(function (x) { return (x && (x.text || x.content)) || ""; }).join("");
+    if (typeof obj.text === "string") return obj.text;
+    if (obj.message && typeof obj.message.content === "string") return obj.message.content;
+    return "";
+  }
+  function addCalls(list) {
+    if (!Array.isArray(list)) return;
+    list.forEach(function (tc) {
+      var i = typeof tc.index === "number" ? tc.index : calls.length;
+      if (!calls[i]) calls[i] = { id: "", name: "", arguments: "" };
+      if (tc.id) calls[i].id = tc.id;
+      var fn = tc.function || {};
+      if (fn.name) calls[i].name = fn.name;
+      if (fn.arguments) calls[i].arguments += fn.arguments;
+    });
+  }
   function handle(line) {
     line = line.replace(/\r$/, "");
-    if (!line || line.charAt(0) === ":" || line.indexOf("data:") !== 0) return;
+    if (!line || line.charAt(0) === ":") return;
+    if (line.indexOf("data:") !== 0) return;
     var payload = line.slice(5).trim();
     if (!payload || payload === "[DONE]") return;
     var j;
     try { j = JSON.parse(payload); } catch (e) { return; }
+    /* بعض المزوّدين بيبعتوا الخطأ جوه الستريم بدل ما يرجّعوا كود */
+    if (j.error) {
+      var msg = (j.error.message || j.error.type || "error") + "";
+      streamError = { status: /rate|limit|quota/i.test(msg) ? 429 : 500, body: msg };
+      return;
+    }
     var ch = j.choices && j.choices[0];
     if (!ch) return;
     var d = ch.delta || ch.message || {};
-    var piece = d.content;
-    if (typeof piece === "string" && piece.length) { full += piece; onDelta(piece, full); }
-    if (Array.isArray(d.tool_calls)) {
-      d.tool_calls.forEach(function (tc) {
-        var i = typeof tc.index === "number" ? tc.index : calls.length;
-        if (!calls[i]) calls[i] = { id: "", name: "", arguments: "" };
-        if (tc.id) calls[i].id = tc.id;
-        if (tc.function) {
-          if (tc.function.name) calls[i].name = tc.function.name;
-          if (tc.function.arguments) calls[i].arguments += tc.function.arguments;
-        }
-      });
-    }
+    var piece = pieceOf(d) || pieceOf(ch);
+    if (piece) { full += piece; onDelta(piece, full); }
+    addCalls(d.tool_calls);
+    if (ch.message && ch.message.tool_calls) addCalls(ch.message.tool_calls);
+  }
+  function finishUp() {
+    if (streamError && !full.trim()) return Promise.reject(streamError);
+    return { text: full, toolCalls: calls.filter(function (c) { return c && c.name; }) };
   }
   function pump() {
     return reader.read().then(function (r) {
       if (r.done) {
         buf += dec.decode();
         if (buf) buf.split("\n").forEach(handle);
-        return { text: full, toolCalls: calls.filter(function (c) { return c && c.name; }) };
+        return finishUp();
       }
       buf += dec.decode(r.value, { stream: true });
       var idx;
@@ -2222,13 +2291,18 @@ function runAgentTurn(c) {
   var defs = toolDefs();
   var idx = 0;
   var rounds = 0;
+  var toolsBlocked = false;
 
   function finish() {
     clearTimeout(paintTimer);
     state.abort = null;
     setBusy(false);
-    if (!am.error && !am.content.trim() && !(am.tools && am.tools.length)) {
-      am.error = { title: "رد فاضي", detail: "المزوّد رجّع رد من غير نص.", hint: "جرّب تعيد التوليد أو بدّل الموديل." };
+    if (!am.error && !String(am.content || "").trim()) {
+      if (am.tools && am.tools.length) {
+        am.content = "الأداة اشتغلت، بس المزوّد مارجّعش كلام بعدها. جرّب تاني.";
+      } else {
+        am.error = emptyAnswerError({ name: am.providerName || "المزوّد" });
+      }
     }
     touchConv(c);
     renderAll();
@@ -2243,14 +2317,25 @@ function runAgentTurn(c) {
     if (idx >= order.length) { finish(); return Promise.resolve(); }
     var p = order[idx];
     var baseText = am.content || "";
-    return streamChatFull(p, apiMsgs, defs, function (piece, full) {
+    var pDefs = (toolsBlocked || !anyToolOn() || !providerSupportsTools(p)) ? [] : toolDefs();
+    return streamChatFull(p, apiMsgs, pDefs, function (piece, full) {
       am.content = baseText ? baseText + "\n\n" + full : full;
       schedulePaint();
     }, controller.signal).then(function (res) {
       am.providerName = p.name;
       am.model = p.model;
-      if (res.text) am.content = baseText ? baseText + "\n\n" + res.text : res.text;
-      if (!res.toolCalls || !res.toolCalls.length) { finish(); return; }
+      var gotText = !!(res.text && res.text.trim());
+      if (gotText) am.content = baseText ? baseText + "\n\n" + res.text : res.text;
+      if (!res.toolCalls || !res.toolCalls.length) {
+        if (gotText) { finish(); return; }
+        /* رد فاضي من غير كلام: بنجرّب المزوّد اللي بعده قبل ما نسيب رسالة فاضية */
+        if (nextProvider()) {
+          toast("مفيش رد من " + p.name + " — بنجرب " + order[idx].name);
+          return loop();
+        }
+        am.error = emptyAnswerError(p);
+        finish(); return;
+      }
       rounds++;
       if (rounds > MAX_TOOL_ROUNDS) {
         am.error = { title: "الأدوات لفت كتير", detail: "الموديل طلب أدوات أكتر من " + MAX_TOOL_ROUNDS + " مرات متتالية.", hint: "جرّب تعيد التوليد." };
@@ -2293,8 +2378,8 @@ function runAgentTurn(c) {
       }
       var body = String((err && err.body) || "");
       /* مزوّد مش بيدعم الأدوات: بنكرر نفس الرسالة من غير أدوات */
-      if (err && err.status === 400 && /tool|function/i.test(body) && defs.length) {
-        defs = [];
+      if (err && err.status === 400 && /tool|function/i.test(body) && !toolsBlocked) {
+        toolsBlocked = true;
         am.tools = am.tools || [];
         am.content = am.content || "";
         toast("المزوّد ده مش بيدعم الأدوات — بجاوب من غيره");
@@ -2724,7 +2809,24 @@ function renderSkillSettings() {
     var cards = document.querySelectorAll("#providerList .provider");
     (state.settings.providers || []).forEach(function (p, i) {
       var card = cards[i];
-      if (!card || card.querySelector(".test-provider")) return;
+      if (!card) return;
+      if (!card.querySelector(".tools-flag")) {
+        var row2 = card.querySelector(".row");
+        var lab = el("label", "toggle tools-flag");
+        lab.title = "الأدوات بتتبعت بس للمزوّدين اللي بيدعموها. قفلها لو المزوّد بيرجّع رد فاضي.";
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = providerSupportsTools(p);
+        cb.addEventListener("change", function () {
+          p.noTools = !cb.checked;
+          saveSettings();
+          toast(cb.checked ? "الأدوات هتتبعت لـ " + p.name : "الأدوات مش هتتبعت لـ " + p.name);
+        });
+        lab.appendChild(cb);
+        lab.appendChild(el("span", "", "بيدعم الأدوات"));
+        if (row2) row2.insertBefore(lab, row2.firstChild);
+      }
+      if (card.querySelector(".test-provider")) return;
       var b = el("button", "mini test-provider", "اختبار الاتصال");
       b.type = "button";
       b.addEventListener("click", function () { testProvider(p, b); });
@@ -2771,9 +2873,32 @@ function renderSkillSettings() {
     });
   };
 
+  function maybeShowDiscover() {
+    var box = $("#discoverHint");
+    if (!box) return;
+    if (Store.get(KEY_HINT, false)) { box.hidden = true; return; }
+    var c = currentConv();
+    box.hidden = !!(c && c.skill);
+  }
+  function openToolsPanel() {
+    openSettings();
+    setTimeout(function () {
+      var box = $("#toolList");
+      if (box) box.scrollIntoView({ block: "start" });
+    }, 120);
+  }
+
   var origBindEvents4 = bindEvents;
   bindEvents = function () {
     origBindEvents4();
+    var db = $("#discoverClose");
+    if (db) db.addEventListener("click", function () {
+      Store.set(KEY_HINT, true);
+      $("#discoverHint").hidden = true;
+    });
+    var tb = $("#toolsBtn");
+    if (tb) tb.addEventListener("click", openToolsPanel);
+    maybeShowDiscover();
     if (location.protocol !== "file:" && window.isSecureContext) {
       var hint = $("#installHint");
       if (hint) hint.hidden = false;
